@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6d3df2" id="metaTheme">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>TryChat – دردشة مع مجهول</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   TryChat – Anonymous Global Chat  |  Single-file front-end prototype
+   Sections: 1) Tokens  2) Base  3) Layout  4) Components  5) Pages  6) Motion
+   ===================================================================== */
+
+/* 1) DESIGN TOKENS ---------------------------------------------------- */
+:root{
+  --grad:linear-gradient(135deg,#5b2de0 0%,#7c4dff 55%,#a855f7 100%);
+  --grad-cyan:linear-gradient(135deg,#22d3ee,#6d3df2);
+  --gold:linear-gradient(135deg,#fde68a,#fbbf24 55%,#f59e0b);
+  --primary:#6d3df2;--primary-2:#8b5cf6;--accent:#22d3ee;--danger:#ef4458;--ok:#22c55e;
+  --nav-h:68px;
+  --font:'Cairo','Segoe UI',Tahoma,system-ui,-apple-system,'Noto Sans Arabic','Noto Sans',Arial,sans-serif;
+}
+:root,[data-theme=light]{
+  --bg:#f4f1ff;--card:rgba(255,255,255,.82);--card-s:#ffffff;--text:#1b1546;--muted:#6d678f;
+  --border:rgba(109,61,242,.15);--input:#efebff;--shadow:0 12px 32px rgba(88,52,210,.14);
+  --orb1:rgba(124,77,255,.28);--orb2:rgba(34,211,238,.22);--bub-them:#ffffff;
+}
+[data-theme=dark],.force-dark{
+  --bg:#0a0725;--card:rgba(255,255,255,.07);--card-s:#171048;--text:#f3f1ff;--muted:#a7a2d4;
+  --border:rgba(255,255,255,.12);--input:rgba(255,255,255,.09);--shadow:0 12px 32px rgba(0,0,0,.4);
+  --orb1:rgba(109,61,242,.45);--orb2:rgba(34,211,238,.18);--bub-them:rgba(255,255,255,.1);
+}
+
+/* 2) BASE ------------------------------------------------------------- */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);overflow:hidden;font-size:15px;line-height:1.55;transition:background .3s,color .3s}
+body::before,body::after{content:"";position:fixed;width:60vmax;height:60vmax;border-radius:50%;filter:blur(90px);z-index:0;pointer-events:none}
+body::before{background:var(--orb1);top:-25vmax;inset-inline-start:-15vmax}
+body::after{background:var(--orb2);bottom:-30vmax;inset-inline-end:-20vmax}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+a{color:inherit}
+h1,h2,h3,h4,p{margin:0}
+svg.ic{width:1.25em;height:1.25em;flex:none}
+[dir=rtl] .flip{transform:scaleX(-1)}
+.grow{flex:1}
+.hide{display:none!important}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:rgba(124,77,255,.3);border-radius:9px}
+
+/* 3) LAYOUT ----------------------------------------------------------- */
+.app{display:flex;height:100dvh;position:relative;z-index:1;--pb:24px}
+.app.hasnav{--pb:calc(var(--nav-h) + 34px + env(safe-area-inset-bottom))}
+.main{flex:1;min-width:0;display:flex;justify-content:center}
+.view{width:100%;max-width:700px;height:100dvh;position:relative;overflow:hidden}
+.page{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:calc(16px + env(safe-area-inset-top)) 18px var(--pb);display:flex;flex-direction:column;animation:pageIn .35s ease both}
+.page.back-in{animation-name:pageBack}
+.page.center{align-items:center;justify-content:center;text-align:center}
+.page>*:not(.scroll-list):not(.msgs){flex-shrink:0}
+.sidebar{display:none;width:268px;flex:none;padding:22px 16px;flex-direction:column;gap:6px;border-inline-end:1px solid var(--border);background:var(--card);backdrop-filter:blur(18px);height:100dvh;overflow:auto}
+.sidebar .brand-mini{margin-bottom:14px;padding:0 6px}
+.snav{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;font-weight:600;color:var(--muted);width:100%;text-align:start;position:relative;transition:.2s}
+.snav:hover{background:var(--input);color:var(--text)}
+.snav.on{background:var(--grad);color:#fff;box-shadow:0 8px 20px rgba(109,61,242,.35)}
+.snav .badge{position:static;margin-inline-start:auto}
+.sb-foot{margin-top:auto;padding:12px;border-radius:16px;background:var(--input);font-size:13px;color:var(--muted)}
+.bottomnav{display:none;position:fixed;z-index:20;bottom:calc(12px + env(safe-area-inset-bottom));inset-inline:0;margin-inline:auto;width:min(92%,440px);height:var(--nav-h);border-radius:24px;background:var(--card-s);box-shadow:var(--shadow);border:1px solid var(--border);justify-content:space-around;align-items:center;padding:0 8px}
+[data-theme=dark] .bottomnav{background:rgba(23,16,72,.92);backdrop-filter:blur(16px)}
+.bn{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:700;color:var(--muted);padding:8px 14px;border-radius:16px;position:relative;transition:.2s}
+.bn svg{width:24px;height:24px}
+.bn.on{color:var(--primary-2)}
+.bn.on::after{content:"";position:absolute;bottom:2px;width:18px;height:3px;border-radius:3px;background:var(--grad)}
+.bn .badge{top:2px;inset-inline-end:8px}
+.app.hasnav .bottomnav{display:flex}
+@media(min-width:900px){
+  .app.side .sidebar{display:flex}
+  .app.hasnav .bottomnav{display:none}
+  .app.hasnav{--pb:28px}
+  .view{max-width:760px}
+}
+
+/* 4) COMPONENTS ------------------------------------------------------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 22px;border-radius:16px;font-weight:800;font-size:16px;transition:.2s;position:relative;overflow:hidden;width:100%}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--grad);color:#fff;box-shadow:0 10px 24px rgba(109,61,242,.38)}
+.btn-primary:hover{box-shadow:0 14px 30px rgba(109,61,242,.5);filter:brightness(1.06)}
+.btn-ghost{background:transparent;border:1.5px solid var(--border);color:var(--text);box-shadow:none}
+.btn-ghost:hover{background:var(--input)}
+.btn-danger{background:linear-gradient(135deg,#ff5d73,#e11d48);color:#fff;box-shadow:0 10px 24px rgba(239,68,88,.35)}
+.btn-gold{background:var(--gold);color:#4a2f00;box-shadow:0 10px 26px rgba(251,191,36,.4)}
+.btn-lg{min-height:58px;font-size:18px;border-radius:20px}
+.btn-sm{min-height:40px;font-size:14px;padding:0 16px;width:auto;border-radius:12px}
+.btn.shine::after{content:"";position:absolute;top:0;bottom:0;width:60px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);inset-inline-start:-90px;animation:shine 3s infinite}
+.card{background:var(--card);border:1px solid var(--border);border-radius:22px;box-shadow:var(--shadow);backdrop-filter:blur(14px)}
+.hdr{display:flex;align-items:center;gap:10px;margin-bottom:16px;min-height:46px;flex:none}
+.hdr h2{font-size:21px;font-weight:800;flex:1;text-align:center}
+.hdr .sp{width:42px}
+.iconbtn{width:42px;height:42px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);display:grid;place-items:center;position:relative;flex:none;transition:.2s}
+.iconbtn:hover{background:var(--input)}
+.iconbtn svg{width:20px;height:20px}
+.badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;display:none;place-items:center;font-style:normal;border:2px solid var(--bg)}
+.badge.on{display:grid}
+.brand-mini{display:flex;align-items:center;gap:8px;font-weight:800;font-size:22px;direction:ltr}
+.brand-mini span,.brand span{color:var(--accent)}
+.av{width:var(--s,44px);height:var(--s,44px);border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:calc(var(--s,44px)*.5);flex:none;box-shadow:0 6px 16px rgba(80,50,200,.3)}
+.av svg{width:55%;height:55%}
+.fl{display:inline-block;font-size:1.25em;line-height:1;vertical-align:middle}
+.fl-cc{font-size:.68em;font-weight:800;background:var(--grad);color:#fff;border-radius:6px;padding:3px 6px;min-width:30px;text-align:center;letter-spacing:.5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:var(--card);border:1px solid var(--border);font-weight:700;font-size:14px;transition:.2s}
+.chip:hover{border-color:var(--primary-2);transform:translateY(-1px)}
+.chip .lock{color:#f59e0b;display:inline-flex}
+.sec{font-size:15px;font-weight:800;color:var(--muted);margin:20px 4px 10px}
+.note{font-size:12.5px;color:var(--muted);text-align:center;margin-top:14px;line-height:1.6}
+.input{width:100%;height:50px;border-radius:16px;border:1.5px solid var(--border);background:var(--input);padding:0 16px;outline:none;transition:.2s}
+.input:focus{border-color:var(--primary-2);box-shadow:0 0 0 4px rgba(139,92,246,.18)}
+.search{position:relative;margin-bottom:12px;flex:none}
+.search .input{padding-inline-start:46px}
+.search svg{position:absolute;inset-inline-start:15px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.list{border-radius:22px;overflow:hidden}
+.li{display:flex;align-items:center;gap:14px;padding:14px 16px;width:100%;text-align:start;border-bottom:1px solid var(--border);transition:.15s;min-height:58px}
+.li:last-child{border-bottom:0}
+button.li:hover,label.li:hover{background:var(--input)}
+.li .ri{width:38px;height:38px;border-radius:12px;background:var(--input);color:var(--primary-2);display:grid;place-items:center;flex:none}
+.li .ri svg{width:20px;height:20px}
+.li .rl{flex:1;font-weight:700;min-width:0}
+.li .rl small{display:block;font-weight:500;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .rv{color:var(--muted);font-size:14px;display:block;min-width:0;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .rl{white-space:nowrap}
+.li.danger .ri{background:rgba(239,68,88,.12);color:var(--danger)}
+.li.danger .rl{color:var(--danger)}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--border);flex:none;display:grid;place-items:center;transition:.2s}
+.sel .radio{border-color:var(--primary-2)}
+.sel .radio::after{content:"";width:11px;height:11px;border-radius:50%;background:var(--grad)}
+.li.sel{background:rgba(139,92,246,.1)}
+.switch{position:relative;width:50px;height:30px;flex:none}
+.switch input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.switch i{position:absolute;inset:0;border-radius:99px;background:rgba(120,110,170,.35);transition:.25s}
+.switch i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:.25s}
+.switch input:checked+i{background:var(--grad)}
+.switch input:checked+i::after{inset-inline-start:23px}
+input[type=range]{width:150px;accent-color:#7c4dff}
+select.input{height:40px;width:auto;min-width:130px;padding:0 12px;border-radius:12px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);display:inline-block;box-shadow:0 0 0 3px rgba(34,197,94,.25);flex:none}
+.empty{text-align:center;color:var(--muted);padding:50px 20px}
+.empty svg{width:56px;height:56px;opacity:.5;margin-bottom:10px}
+.sticky-bottom{position:sticky;bottom:0;padding-top:12px;margin-top:auto;flex:none}
+
+/* modal / sheet / toast */
+#layer{position:fixed;inset:0;z-index:50;pointer-events:none}
+.ov{position:fixed;inset:0;background:rgba(8,5,30,.55);backdrop-filter:blur(5px);display:flex;align-items:flex-end;justify-content:center;pointer-events:auto;animation:fade .2s both}
+.ov.out{animation:fadeOut .18s both}
+.sheet{width:min(100%,520px);background:var(--card-s);color:var(--text);border-radius:28px 28px 0 0;padding:14px 22px calc(22px + env(safe-area-inset-bottom));max-height:90dvh;overflow:auto;animation:sheetUp .28s cubic-bezier(.2,.9,.3,1) both;border:1px solid var(--border)}
+.grab{width:42px;height:5px;border-radius:5px;background:var(--border);margin:0 auto 14px}
+.mt{font-size:20px;font-weight:800;margin-bottom:8px;text-align:center}
+.mmsg{color:var(--muted);text-align:center;margin-bottom:6px}
+.mact{display:flex;gap:10px;margin-top:18px}
+@media(min-width:640px){.ov{align-items:center}.sheet{border-radius:28px;padding-top:22px}.grab{display:none}}
+#toasts{position:fixed;top:calc(12px + env(safe-area-inset-top));inset-inline:0;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:60;pointer-events:none}
+.toast{background:var(--card-s);color:var(--text);border:1px solid var(--border);box-shadow:var(--shadow);padding:12px 18px;border-radius:16px;font-weight:700;display:flex;align-items:center;gap:10px;max-width:min(92vw,420px);animation:toastIn .35s both}
+.toast .ti{width:32px;height:32px;border-radius:10px;background:var(--grad);color:#fff;display:grid;place-items:center;flex:none}
+.toast small{display:block;font-weight:500;color:var(--muted)}
+.toast.out{animation:toastOut .3s both}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;border:1.5px solid var(--border);width:100%;text-align:start;font-weight:700}
+.opt.sel{border-color:var(--primary-2);background:rgba(139,92,246,.1)}
+.opt .lockic{color:#f59e0b;margin-inline-start:auto;display:flex}
+.avgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;justify-items:center}
+.avgrid button{border-radius:50%;padding:3px;border:3px solid transparent}
+.avgrid button.sel{border-color:var(--primary-2)}
+.cmp{width:100%;border-collapse:collapse}
+.cmp td,.cmp th{padding:10px 6px;border-bottom:1px solid var(--border);text-align:center;font-size:14px}
+.cmp td:first-child,.cmp th:first-child{text-align:start;font-weight:700}
+.cmp .y{color:var(--ok)}.cmp .n{color:var(--muted)}
+
+/* 5) PAGES ------------------------------------------------------------ */
+/* splash / welcome */
+.force-dark.page{background:radial-gradient(120% 80% at 50% 0%,#3b1d9a 0%,#160c52 45%,#080520 100%);color:var(--text)}
+.logo-wrap{filter:drop-shadow(0 14px 40px rgba(124,77,255,.65));animation:float 4s ease-in-out infinite}
+.brand{font-size:54px;font-weight:800;direction:ltr;letter-spacing:-1px;margin-top:6px}
+.splash .tag{font-size:24px;font-weight:700;margin-top:4px}
+.splash .tag2{color:var(--muted);margin-top:6px}
+.loader{width:150px;height:5px;border-radius:5px;background:rgba(255,255,255,.14);margin-top:38px;overflow:hidden}
+.loader i{display:block;height:100%;width:40%;border-radius:5px;background:var(--grad-cyan);animation:load 1.3s ease-in-out infinite}
+.world{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(139,92,246,.5) 1.3px,transparent 1.8px);background-size:13px 13px;-webkit-mask-image:radial-gradient(60% 45% at 50% 22%,#000,transparent);mask-image:radial-gradient(60% 45% at 50% 22%,#000,transparent);opacity:.7;pointer-events:none}
+.welcome .inner{position:relative;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.welcome .brand{font-size:50px}
+.welcome .tag{font-size:26px;font-weight:800;margin-top:2px}
+.welcome .tag2{color:var(--muted);margin-bottom:18px;text-align:center}
+.or{display:flex;align-items:center;gap:12px;width:100%;color:var(--muted);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--border)}
+.welcome:not(.force-dark){background:none}
+/* language / country */
+.pick-h{text-align:center;margin-bottom:14px;flex:none}
+.pick-h .gi{width:54px;height:54px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;margin:0 auto 8px;box-shadow:0 10px 26px rgba(109,61,242,.4)}
+.pick-h .gi svg{width:28px;height:28px}
+.pick-h h2{font-size:26px;font-weight:800}
+.pick-h p{color:var(--muted);font-weight:600}
+.scroll-list{flex:1;min-height:0;overflow-y:auto;margin-bottom:6px;border:1px solid var(--border);background:var(--card);border-radius:22px}
+.scroll-list .li .nm{display:flex;flex-direction:column;flex:1;min-width:0}
+.scroll-list .li .nm small{color:var(--muted);font-weight:500;font-size:12.5px}
+.li.rand{color:var(--primary-2)}
+[dir=ltr] .scroll-list .nm>*{text-align:left}[dir=rtl] .scroll-list .nm>*{text-align:right}
+/* home */
+.hero{display:flex;align-items:center;gap:16px;padding:18px;background:linear-gradient(135deg,rgba(91,45,224,.92),rgba(124,77,255,.85) 60%,rgba(168,85,247,.8));color:#fff;border:0;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;background:rgba(34,211,238,.35);filter:blur(40px);inset-inline-end:-40px;top:-60px}
+.hero small{opacity:.8}
+.hero h3{font-size:22px;font-weight:800}
+.hero .hero-av{border-radius:50%;border:3px solid rgba(255,255,255,.55);padding:2px;display:flex}
+.online-pill{display:inline-flex;align-items:center;gap:8px;margin-top:6px;background:rgba(255,255,255,.16);padding:4px 12px;border-radius:99px;font-size:13px}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.type-card{display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:20px;border:1.5px solid var(--border);background:var(--card);text-align:start;position:relative;transition:.2s;min-height:128px}
+.type-card:hover{transform:translateY(-2px)}
+.type-card .ti{width:44px;height:44px;border-radius:14px;background:var(--input);color:var(--primary-2);display:grid;place-items:center}
+.type-card .ti svg{width:22px;height:22px}
+.type-card b{font-size:15.5px}
+.type-card small{color:var(--muted);line-height:1.4;font-size:12.5px}
+.type-card .radio{position:absolute;top:14px;inset-inline-end:14px}
+.type-card.sel{border-color:var(--primary-2);background:rgba(139,92,246,.12);box-shadow:0 8px 22px rgba(109,61,242,.2)}
+.type-card.sel .ti{background:var(--grad);color:#fff}
+.promo{display:flex;align-items:center;gap:14px;padding:14px 16px;margin-top:18px;border-radius:20px;background:linear-gradient(135deg,rgba(251,191,36,.18),rgba(245,158,11,.1));border:1px solid rgba(251,191,36,.4);text-align:start;width:100%}
+.promo .pi{width:42px;height:42px;border-radius:14px;background:var(--gold);color:#4a2f00;display:grid;place-items:center;flex:none}
+.promo small{display:block;color:var(--muted)}
+.adtag{font-size:10px;font-weight:800;background:var(--input);padding:1px 6px;border-radius:6px;color:var(--muted);margin-inline-end:6px}
+/* matching */
+.matching{overflow:hidden}
+.mavatar{position:relative;width:240px;height:240px;display:grid;place-items:center;margin-bottom:34px}
+.mavatar .c{position:absolute;border-radius:50%;border:2px solid rgba(34,211,238,.6);animation:ring 3s ease-out infinite}
+.mavatar .c:nth-child(2){animation-delay:1s}.mavatar .c:nth-child(3){animation-delay:2s}
+.mavatar .spin{position:absolute;inset:18px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 55%,#22d3ee,#7c4dff 90%,transparent);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));animation:spin 2.2s linear infinite;filter:drop-shadow(0 0 12px #22d3ee)}
+.mavatar .me{width:120px;height:120px;border-radius:50%;background:linear-gradient(160deg,#1b1260,#0b0830);display:grid;place-items:center;box-shadow:0 0 50px rgba(34,211,238,.5),inset 0 0 0 4px rgba(255,255,255,.1);z-index:1}
+.matching.found .spin{animation:none;background:conic-gradient(#22c55e,#22d3ee,#22c55e)}
+.matching.found .c{border-color:rgba(34,197,94,.7)}
+.matching h2{font-size:24px;font-weight:800}
+.matching p{color:var(--muted);margin-top:6px}
+.mchips{display:flex;gap:8px;justify-content:center;margin:18px 0 26px;flex-wrap:wrap}
+.mchips span{background:rgba(255,255,255,.1);border:1px solid var(--border);padding:7px 14px;border-radius:99px;font-weight:700;font-size:13.5px;display:inline-flex;gap:7px;align-items:center}
+/* chat */
+.page.chat{padding:0;overflow:hidden}
+.chat-hdr{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--card);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);flex:none}
+.chat-hdr .who{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.chat-hdr .who b{display:block;font-size:17px;font-weight:800;line-height:1.2}
+.chat-hdr .who small{display:flex;align-items:center;gap:6px;color:var(--ok);font-weight:700;font-size:12.5px}
+.chat-hdr .who small .dot{width:7px;height:7px;box-shadow:none}
+.chat-hdr .who small.off{color:var(--muted)}.chat-hdr .who small.off .dot{background:var(--muted)}
+.msgs{flex:1;min-height:0;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:10px;direction:ltr}
+.msg{display:flex;max-width:82%;animation:msgIn .25s both}
+.msg.me{align-self:flex-end}.msg.them{align-self:flex-start}
+.bub{padding:9px 14px 6px;border-radius:20px;position:relative;word-break:break-word;font-size:15.5px}
+.msg.me .bub{background:var(--grad);color:#fff;border-end-end-radius:6px;box-shadow:0 6px 16px rgba(109,61,242,.3)}
+.msg.them .bub{background:var(--bub-them);border:1px solid var(--border);border-end-start-radius:6px}
+.bub time{display:flex;align-items:center;gap:3px;justify-content:flex-end;font-size:11px;opacity:.7;margin-top:2px;direction:ltr}
+.bub time svg{width:12px;height:12px}
+.bub.nob{background:none!important;border:0!important;box-shadow:none!important;padding:0}
+.stk{font-size:64px;line-height:1.1;display:block}
+.mimg{max-width:230px;width:100%;border-radius:14px;display:block;margin-bottom:4px;cursor:pointer}
+.mimg.blur{filter:blur(16px)}
+.sys{align-self:center;font-size:12.5px;color:var(--muted);background:var(--input);padding:5px 14px;border-radius:99px;text-align:center;max-width:90%;direction:initial}
+.typing{display:flex;gap:4px;padding:12px 16px;border-radius:18px;background:var(--bub-them);border:1px solid var(--border);align-self:flex-start;margin:0 14px 6px;width:fit-content}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+.panel{padding:10px 14px;background:var(--card-s);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-height:170px;overflow:auto;flex:none}
+.panel button{font-size:26px;border-radius:10px;padding:4px}
+.panel button:hover{background:var(--input)}
+.panel.stk-p{grid-template-columns:repeat(5,1fr)}.panel.stk-p button{font-size:40px}
+.composer{display:flex;align-items:center;gap:7px;padding:10px 12px 6px;background:var(--card);flex:none}
+.composer .input{height:46px;border-radius:23px;padding:0 16px;flex:1;min-width:0}
+.cbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--primary-2);flex:none;transition:.2s}
+.cbtn:hover{background:var(--input)}
+.cbtn:disabled,.cbtn.dis{opacity:.35}
+.cbtn.send{background:var(--grad);color:#fff;width:46px;height:46px;box-shadow:0 6px 16px rgba(109,61,242,.4)}
+.cbtn.send svg{transform:translateX(-1px)}
+[dir=rtl] .cbtn.send svg{transform:scaleX(-1) translateX(-1px)}
+.cacts{display:flex;justify-content:space-around;padding:4px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);flex:none}
+.cact{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:800;padding:6px 18px;border-radius:14px;color:var(--muted)}
+.cact svg{width:24px;height:24px}
+.cact.r{color:var(--danger)}.cact:hover{background:var(--input)}
+.endbar{padding:16px;display:flex;gap:10px;background:var(--card);flex:none;flex-direction:column;text-align:center}
+.endbar p{font-weight:800;color:var(--muted)}
+.call{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px 14px;background:linear-gradient(160deg,#2a1585,#0f0a3d);color:#fff;overflow:hidden}
+.call.video{height:280px}
+.call .pulse{position:relative;display:grid;place-items:center}
+.call .pulse::before,.call .pulse::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid rgba(34,211,238,.55);animation:ring 2.4s ease-out infinite}
+.call .pulse::after{animation-delay:1.2s}
+.call .ctime{font-weight:800;font-size:18px;direction:ltr;letter-spacing:1px}
+.call .ctl{display:flex;gap:14px;margin-top:4px}
+.call .ctl button{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center}
+.call .ctl button.on{background:#fff;color:#2a1585}
+.call .ctl button.red{background:var(--danger)}
+.call>*:not(.remote):not(.local){position:relative;z-index:1}
+.call .remote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0f0a3d;z-index:0}
+.call .local{z-index:2;position:absolute;bottom:12px;inset-inline-end:12px;width:92px;height:122px;border-radius:16px;background:#1b1260;border:2px solid rgba(255,255,255,.35);overflow:hidden;display:grid;place-items:center;font-size:11px;text-align:center;padding:4px}
+.call .local video{width:100%;height:100%;object-fit:cover}
+.call .local video.mir{transform:scaleX(-1)}
+.call .hint{font-size:11.5px;opacity:.7}
+/* profile */
+.prof-top{display:flex;flex-direction:column;align-items:center;gap:6px;margin:6px 0 18px;text-align:center}
+.prof-av{position:relative;border-radius:50%;padding:5px;background:var(--grad-cyan);box-shadow:0 12px 30px rgba(109,61,242,.4)}
+.prof-av .ed{position:absolute;bottom:2px;inset-inline-end:2px;width:34px;height:34px;border-radius:50%;background:var(--card-s);color:var(--primary-2);display:grid;place-items:center;border:2px solid var(--bg)}
+.prof-top h2{font-size:24px;font-weight:800;display:flex;align-items:center;gap:8px}
+.plan-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 16px;border-radius:99px;font-weight:800;font-size:13.5px;background:rgba(139,92,246,.16);color:var(--primary-2);border:1px solid var(--border)}
+.plan-pill.gold{background:var(--gold);color:#4a2f00;border:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.stat{padding:14px 8px;text-align:center;border-radius:18px}
+.stat b{display:block;font-size:20px}.stat small{color:var(--muted);font-size:12px;font-weight:600}
+/* notifications */
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:6px;flex:none}
+.tab{padding:8px 16px;border-radius:99px;background:var(--card);border:1px solid var(--border);font-weight:700;white-space:nowrap;font-size:13.5px}
+.tab.on{background:var(--grad);color:#fff;border-color:transparent}
+.nitem{display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border);align-items:flex-start;position:relative}
+.nitem:last-child{border-bottom:0}
+.nitem .ni{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;flex:none;color:#fff}
+.nitem.unread::after{content:"";position:absolute;top:18px;inset-inline-end:16px;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.nitem b{display:block}.nitem p{color:var(--muted);font-size:13.5px}.nitem small{color:var(--muted);font-size:12px}
+/* premium */
+.prem{align-items:center;text-align:center;background:radial-gradient(120% 70% at 50% 0%,#4b2bb5 0%,#1a0f5c 45%,#0a0725 100%)!important}
+.prem .crown{width:110px;height:110px;filter:drop-shadow(0 10px 30px rgba(251,191,36,.7));animation:float 3.5s ease-in-out infinite}
+.prem .crown svg{width:100%;height:100%}
+.prem h1{font-size:30px;font-weight:800;margin-top:4px}
+.prem .gold-t{color:#fbbf24;font-weight:700;margin-top:2px}
+.pfeat{list-style:none;padding:0;margin:18px 0;display:flex;flex-direction:column;gap:12px;width:100%;max-width:380px;text-align:start}
+.pfeat li{display:flex;align-items:center;gap:12px;font-weight:700;font-size:16px}
+.pfeat li i{width:26px;height:26px;border-radius:50%;background:var(--gold);color:#4a2f00;display:grid;place-items:center;flex:none}
+.pfeat li i svg{width:15px;height:15px;stroke-width:3.2}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:420px;margin-bottom:16px}
+.plan{padding:16px 10px;border-radius:20px;border:2px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);position:relative;transition:.2s}
+.plan.sel{border-color:#fbbf24;background:rgba(251,191,36,.12);box-shadow:0 8px 26px rgba(251,191,36,.25)}
+.plan b{display:block;font-size:15px;opacity:.9}.plan .pr{font-size:26px;font-weight:800;color:#fbbf24}.plan small{opacity:.7}
+.plan .sv{position:absolute;top:-11px;inset-inline:0;margin-inline:auto;width:max-content;background:var(--gold);color:#4a2f00;font-size:11.5px;font-weight:800;padding:2px 12px;border-radius:99px}
+.linkbtn{color:#fbbf24;font-weight:700;text-decoration:underline;margin-top:14px;padding:6px}
+/* settings / info */
+.set-group{margin-bottom:16px}
+.faq details{border-bottom:1px solid var(--border);padding:12px 16px}
+.faq details:last-child{border:0}
+.faq summary{font-weight:800;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px}
+.faq summary::after{content:"+";color:var(--primary-2);font-size:20px;line-height:1}
+.faq details[open] summary::after{content:"–"}
+.faq p{color:var(--muted);margin-top:8px}
+.doc{padding:18px 20px}.doc li{margin-bottom:10px;color:var(--muted)}.doc ul{padding-inline-start:20px;margin:0}
+.warn{display:flex;gap:12px;padding:14px 16px;border-radius:18px;background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.45);font-size:13.5px;margin-top:14px}
+.warn svg{color:#f59e0b;flex:none;width:22px;height:22px}
+.about-top{text-align:center;margin:8px 0 20px}
+.about-top .brand{font-size:40px}
+.socials{display:flex;gap:14px;justify-content:center;margin-top:14px}
+.socials button{width:48px;height:48px;border-radius:50%;background:var(--card);border:1px solid var(--border);display:grid;place-items:center;color:var(--primary-2)}
+
+/* 6) MOTION ----------------------------------------------------------- */
+@keyframes pageIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes pageBack{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+[dir=rtl] .page{animation-name:pageInR}[dir=rtl] .page.back-in{animation-name:pageBackR}
+@keyframes pageInR{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+@keyframes pageBackR{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}@keyframes fadeOut{to{opacity:0}}
+@keyframes sheetUp{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+@keyframes toastIn{from{transform:translateY(-20px);opacity:0}to{transform:none;opacity:1}}
+@keyframes toastOut{to{transform:translateY(-20px);opacity:0}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes load{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+@keyframes ring{0%{transform:scale(.5);opacity:.9}100%{transform:scale(1.15);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shine{to{inset-inline-start:130%}}
+@keyframes blink{0%,60%,100%{opacity:.25;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+@media(max-width:380px){.types{gap:8px}.type-card{padding:12px;min-height:118px}.brand{font-size:44px}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main"><div class="view" id="view"></div></main>
+  <nav class="bottomnav" id="bottomnav"></nav>
+</div>
+<div id="layer"></div>
+<div id="toasts"></div>
+<input type="file" id="fileIn" accept="image/*" class="hide">
+<script>
+'use strict';
+/* =====================================================================
+   A) CONFIG  – edit prices / links here
+   ===================================================================== */
+const CONFIG = {
+  storageKey: 'trychat_v1',
+  version: '1.0.0',
+  splashMs: 2600,
+  onlineBase: 12480,
+  plans: { monthly: { price: 4.99, cur: '$' }, yearly: { price: 29.99, cur: '$' } },
+  links: { telegram: '', youtube: '', website: '' },       // put real URLs here (https://...)
+  supportEmail: 'support@trychat.example',
+  serverUrl: '',   // '' = auto (same host as the page, path /ws). Or force one: 'wss://chat.example.com/ws'. Also: index.html?server=ws://localhost:3000/ws
+  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]   // add a TURN server here for production (coturn / Twilio / Metered)
+};
+
+/* =====================================================================
+   B) TRANSLATIONS (i18n)
+   To add a language:  I18N.xx = { key: 'text', ... }  (missing keys fall back to English)
+   RTL languages are listed in RTL_LANGS.
+   ===================================================================== */
+const I18N = {};
+I18N.en = {
+  tag:'Chat with Strangers', tag2:'Meet new people from all over the world', tag3:'Talk .. Meet .. No limits',
+  start:'Start now', or:'or', guest:'Explore as guest', next:'Next', back:'Back', cancel:'Cancel', confirm:'Confirm',
+  save:'Save', close:'Close', done:'Done', delete:'Delete', search:'Search...', yes:'Yes',
+  chooseLang:'Select Language', searchLang:'Search for a language...', chooseCountry:'Select Country',
+  searchCountry:'Search for a country...', randomCountries:'Random from all countries',
+  home:'Home', chats:'Chats', profile:'Profile', settings:'Settings', notifications:'Notifications', premium:'Premium',
+  hello:'Hello', onlineNow:'users online now', startChat:'Start chat', chatType:'Chat type',
+  tText:'Text chat', tTextD:'Chat with words only — fast and simple',
+  tImg:'Text & photos', tImgD:'Share photos while you chat',
+  tVoice:'Voice chat', tVoiceD:'Talk live with your voice',
+  tVideo:'Video calls', tVideoD:'Meet face to face',
+  gender:'Gender', genderAny:'Anyone', male:'Male', female:'Female',
+  genderLocked:'Choosing a gender is a Premium feature.', filters:'Match preferences',
+  language:'Language', country:'Country',
+  searching:'Looking for a suitable person...', mayTake:'This may take a few seconds', cancelSearch:'Cancel search',
+  simNote:'Demo simulation — these are not real users', found:'Match found!',
+  anonymous:'Anonymous', online:'Online', typing:'typing...', typeMsg:'Type a message...',
+  report:'Report', block:'Block', end:'End', skip:'Next person', send:'Send',
+  photo:'Photo', stickers:'Stickers', emoji:'Emoji', photosOff:'Photos are not enabled for this chat type.',
+  today:'Today', endT:'End this chat?', endM:'The conversation will be saved to your chat history.',
+  skipT:'Move to another person?', skipM:'This chat will end and a new search will start.',
+  blockT:'Block this user?', blockM:'You will never be matched with them again.', blockedToast:'User blocked',
+  reportT:'Report user', reportWhy:'Why are you reporting this user?',
+  r1:'Spam or ads', r2:'Harassment or abuse', r3:'Nudity or sexual content', r4:'Scam or fraud', r5:'Underage user', r6:'Other',
+  details:'Additional details (optional)', alsoBlock:'Also block this user', submit:'Submit report',
+  reportedToast:'Thanks — your report was received', chatEnded:'This chat has ended', newChat:'New chat',
+  mute:'Mute', speaker:'Speaker', endCall:'End call', connecting:'Connecting...', inCall:'In call',
+  camDenied:'Camera unavailable — demo view', demoRemote:'Demo: remote video is simulated',
+  safetyT:'Stay safe', gotIt:'I understand',
+  safety:['Never share personal details such as your real name, address, phone number or passwords.','Do not click suspicious links or send money to anyone.','Use Report and Block whenever someone makes you uncomfortable.','TryChat is for adults only. If you are under 18, please do not use this app.'],
+  nickname:'Nickname', editNick:'Edit nickname', nickPh:'Choose a nickname', changeAvatar:'Change avatar',
+  joined:'Joined', freeUser:'Free user', premUser:'Premium member', anonNote:'No real personal information is required.',
+  chatsCount:'Chats', myCountry:'My country', privacySettings:'Privacy settings', nickSaved:'Nickname saved',
+  noChats:'No conversations yet', searchChats:'Search chats...', delChatT:'Delete this chat?', delChatM:'This cannot be undone.',
+  clearAll:'Clear all', clearAllT:'Delete all chats?', deleted:'Deleted', msgsCount:'messages', noMsgs:'No messages',
+  appLang:'App language', darkMode:'Dark mode', notif:'Notifications', sound:'Notification sound',
+  privacy:'Privacy & security', audio:'Audio settings', video:'Video settings', blockedUsers:'Blocked users',
+  help:'Help & support', terms:'Terms of use', policy:'Privacy policy', about:'About',
+  logout:'Sign out & reset', logoutM:'All local data (settings, history, blocked list) will be erased.',
+  showCountry:'Show my country', showOnline:'Show online status', allowImages:'Allow photos from strangers', blurImages:'Blur received photos',
+  mic:'Microphone', volume:'Volume', noise:'Noise suppression', camera:'Camera', quality:'Video quality', qSd:'Standard', qHd:'HD', qAuto:'Auto', mirror:'Mirror my video',
+  noBlocked:'No blocked users', unblock:'Unblock', unblocked:'User unblocked', blockedOn:'Blocked',
+  faqT:'Frequently asked questions',
+  faq:[['Is TryChat really anonymous?','Yes. You only choose a nickname — no real personal data is required.'],['How does matching work?','You are paired with a random person based on your country and language preferences. In this demo the pairing is simulated.'],['How do I report someone?','Open the chat, tap Report and choose a reason.'],['What does Premium add?','No ads, country and gender filters and extra profile perks.']],
+  contact:'Contact support', version:'Version',
+  aboutText:'TryChat lets you talk to people around the world anonymously. This is an interactive front-end prototype.',
+  roadmapT:'Roadmap to a real backend',
+  roadmap:['Firebase Authentication — anonymous sign-in','Firestore — profiles, rooms, messages, blocked users','Firebase Storage — photo uploads','Firebase Cloud Messaging — push notifications','WebSocket server — live matching and real-time chat','WebRTC (+STUN/TURN) — voice and video calls'],
+  backendWarn:'Important: real random chat between people on different devices needs a backend server. A local HTML file cannot connect users to each other.',
+  demoBanner:'Demo version: matches and replies are simulated.',
+  terms_l:['Use TryChat only if you are 18 or older.','Harassment, hate speech, nudity and scams are forbidden.','Violations may lead to a permanent ban.','Conversations are anonymous but may be reported by the other user.'],
+  policy_l:['No real personal data is required to use the app.','In this prototype everything is stored only on your device (localStorage).','A production version should encrypt messages and delete data on request.','Reports are reviewed only to keep the community safe.'],
+  premTitle:'TryChat Premium', premSub:'Exclusive benefits for a better experience',
+  pf1:'Ad-free chatting', pf2:'Choose country & gender', pf3:'Advanced match filters', pf4:'Profile customization', pf5:'Priority matching', pf6:'Extra perks for members',
+  basicChat:'Basic chat', monthly:'Monthly', yearly:'Yearly', perMonth:'/month', perYear:'/year', savePct:'Save 50%',
+  subscribe:'Subscribe now', plansCompare:'Compare plans', free:'Free', currentPlan:'Your current plan', cancelSub:'Cancel subscription',
+  premDemo:'Demo only — no real payment is made.', subConfirmT:'Activate Premium (demo)?', subDone:'Premium activated (demo)', subCancelled:'Subscription cancelled',
+  removeAds:'Remove ads and unlock match filters', adLabel:'Ad',
+  nAll:'All', nMatch:'Matches', nChat:'Chats', nSys:'System', nSub:'Subscription', markAll:'Mark all as read', noNotifs:'No notifications', clear:'Clear',
+  nt_welcome:'Welcome to TryChat', nb_welcome:'Your anonymous journey starts here.',
+  nt_match:'Match found', nb_match:'Someone from {c} is ready to chat with you.',
+  nt_chat:'New message', nb_chat:'You have an unread message in your chats.',
+  nt_sys:'Safety tip', nb_sys:'Never share personal information with strangers.',
+  nt_sub:'Go Premium', nb_sub:'Unlock ad-free chatting and match filters.',
+  nt_done:'Chat saved', nb_done:'Your conversation was saved to the history.',
+  bot_hi:['Hi there! 👋','Hello! How are you?','Hey! 😊'],
+  bot_r:['Nice to meet you!','Where are you from?','That sounds great 😄','Haha, really?','Tell me more!','I like talking to new people 🌍','What do you do for fun?','Interesting! I never thought about it that way.','😂😂','What music do you like?'],
+  bot_img:['Nice photo! 😍','Wow, that looks great!'], bot_stk:['😄','🔥','👍'],
+  seed1:['Hi! Where are you from?','I am from Iraq 🇮🇶 and you?','Nice! Have a good day.'],
+  seed2:['Hello 👋','Do you like football?','Yes! I support Real Madrid ⚽'],
+  seed3:['Hey, how is your day?','Pretty good, thanks!'],
+  seed4:['Good evening!','What languages do you speak?','Arabic and some English 🙂'],
+  roundedNote:''
+};
+I18N.ar = {
+  tag:'دردشة مع مجهول', tag2:'اكتشف أشخاصاً جدداً من جميع أنحاء العالم', tag3:'تحدث .. تعرف .. بدون حدود',
+  start:'ابدأ الآن', or:'أو', guest:'استكشف كضيف', next:'التالي', back:'رجوع', cancel:'إلغاء', confirm:'تأكيد',
+  save:'حفظ', close:'إغلاق', done:'تم', delete:'حذف', search:'بحث...', yes:'نعم',
+  chooseLang:'اختر اللغة', searchLang:'ابحث عن لغة...', chooseCountry:'اختر الدولة',
+  searchCountry:'ابحث عن دولة...', randomCountries:'عشوائي من جميع الدول',
+  home:'الرئيسية', chats:'المحادثات', profile:'الملف الشخصي', settings:'الإعدادات', notifications:'الإشعارات', premium:'بريميوم',
+  hello:'مرحباً', onlineNow:'مستخدم متصل الآن', startChat:'ابدأ الدردشة', chatType:'نوع الدردشة',
+  tText:'دردشة نصية', tTextD:'تحدث بالكتابة فقط — سريعة وبسيطة',
+  tImg:'نصية مع صور', tImgD:'شارك الصور أثناء المحادثة',
+  tVoice:'دردشة صوتية', tVoiceD:'تحدث بصوتك مباشرة',
+  tVideo:'مكالمات فيديو', tVideoD:'تعرّف وجهاً لوجه',
+  gender:'الجنس', genderAny:'الجميع', male:'ذكر', female:'أنثى',
+  genderLocked:'اختيار الجنس ميزة خاصة بمشتركي بريميوم.', filters:'تفضيلات المطابقة',
+  language:'اللغة', country:'الدولة',
+  searching:'جاري البحث عن شخص مناسب...', mayTake:'قد يستغرق الأمر بضع ثوانٍ', cancelSearch:'إلغاء البحث',
+  simNote:'محاكاة تجريبية — هؤلاء ليسوا مستخدمين حقيقيين', found:'تم العثور على شخص!',
+  anonymous:'مجهول', online:'متصل الآن', typing:'يكتب الآن...', typeMsg:'اكتب رسالتك...',
+  report:'إبلاغ', block:'حظر', end:'إنهاء', skip:'الشخص التالي', send:'إرسال',
+  photo:'صورة', stickers:'ملصقات', emoji:'رموز تعبيرية', photosOff:'الصور غير مفعّلة في هذا النوع من الدردشة.',
+  today:'اليوم', endT:'إنهاء المحادثة؟', endM:'سيتم حفظ المحادثة في سجل محادثاتك.',
+  skipT:'الانتقال إلى شخص آخر؟', skipM:'ستنتهي هذه المحادثة وسيبدأ بحث جديد.',
+  blockT:'حظر هذا المستخدم؟', blockM:'لن تتم مطابقتك معه مرة أخرى.', blockedToast:'تم حظر المستخدم',
+  reportT:'الإبلاغ عن مستخدم', reportWhy:'ما سبب الإبلاغ عن هذا المستخدم؟',
+  r1:'رسائل مزعجة أو إعلانات', r2:'تحرش أو إساءة', r3:'محتوى جنسي أو عارٍ', r4:'احتيال أو نصب', r5:'مستخدم قاصر', r6:'سبب آخر',
+  details:'تفاصيل إضافية (اختياري)', alsoBlock:'حظر هذا المستخدم أيضاً', submit:'إرسال البلاغ',
+  reportedToast:'شكراً — تم استلام بلاغك', chatEnded:'انتهت المحادثة', newChat:'محادثة جديدة',
+  mute:'كتم', speaker:'السماعة', endCall:'إنهاء المكالمة', connecting:'جاري الاتصال...', inCall:'في مكالمة',
+  camDenied:'الكاميرا غير متاحة — عرض تجريبي', demoRemote:'تجريبي: فيديو الطرف الآخر محاكى',
+  safetyT:'ابقَ آمناً', gotIt:'فهمت',
+  safety:['لا تشارك معلوماتك الشخصية مثل اسمك الحقيقي أو عنوانك أو رقم هاتفك أو كلمات المرور.','لا تضغط على روابط مشبوهة ولا ترسل أموالاً لأي شخص.','استخدم الإبلاغ والحظر عند أي سلوك مزعج.','TryChat مخصص للبالغين فقط. إن كان عمرك أقل من 18 عاماً فيرجى عدم استخدام التطبيق.'],
+  nickname:'الاسم المستعار', editNick:'تعديل الاسم المستعار', nickPh:'اختر اسماً مستعاراً', changeAvatar:'تغيير الصورة الرمزية',
+  joined:'تاريخ الانضمام', freeUser:'مستخدم مجاني', premUser:'عضو بريميوم', anonNote:'لا يتطلب التطبيق أي معلومات شخصية حقيقية.',
+  chatsCount:'المحادثات', myCountry:'بلدي', privacySettings:'إعدادات الخصوصية', nickSaved:'تم حفظ الاسم',
+  noChats:'لا توجد محادثات بعد', searchChats:'ابحث في المحادثات...', delChatT:'حذف هذه المحادثة؟', delChatM:'لا يمكن التراجع عن ذلك.',
+  clearAll:'حذف الكل', clearAllT:'حذف جميع المحادثات؟', deleted:'تم الحذف', msgsCount:'رسالة', noMsgs:'لا توجد رسائل',
+  appLang:'لغة التطبيق', darkMode:'الوضع الليلي', notif:'الإشعارات', sound:'صوت الإشعارات',
+  privacy:'الخصوصية والأمان', audio:'إعدادات الصوت', video:'إعدادات الفيديو', blockedUsers:'إدارة الحظر',
+  help:'المساعدة والدعم', terms:'شروط الاستخدام', policy:'سياسة الخصوصية', about:'حول التطبيق',
+  logout:'تسجيل الخروج', logoutM:'سيتم مسح جميع البيانات المحلية (الإعدادات والسجل وقائمة الحظر).',
+  showCountry:'إظهار دولتي', showOnline:'إظهار حالة الاتصال', allowImages:'السماح بالصور من الغرباء', blurImages:'تمويه الصور المستلمة',
+  mic:'الميكروفون', volume:'مستوى الصوت', noise:'إلغاء الضوضاء', camera:'الكاميرا', quality:'جودة الفيديو', qSd:'عادية', qHd:'عالية', qAuto:'تلقائية', mirror:'عكس الفيديو الخاص بي',
+  noBlocked:'لا يوجد مستخدمون محظورون', unblock:'إلغاء الحظر', unblocked:'تم إلغاء الحظر', blockedOn:'تم الحظر',
+  faqT:'الأسئلة الشائعة',
+  faq:[['هل TryChat مجهول فعلاً؟','نعم. تختار اسماً مستعاراً فقط ولا يلزم أي بيانات شخصية حقيقية.'],['كيف تعمل المطابقة؟','يتم ربطك بشخص عشوائي حسب الدولة واللغة اللتين اخترتهما. في هذه النسخة التجريبية المطابقة محاكاة.'],['كيف أبلّغ عن شخص؟','افتح المحادثة واضغط إبلاغ ثم اختر السبب.'],['ماذا يضيف بريميوم؟','دردشة بلا إعلانات، واختيار الدولة والجنس، ومزايا إضافية للملف الشخصي.']],
+  contact:'تواصل مع الدعم', version:'الإصدار',
+  aboutText:'يتيح لك TryChat التحدث مع أشخاص من حول العالم بشكل مجهول. هذه نسخة أولية تفاعلية للواجهات.',
+  roadmapT:'خارطة الانتقال إلى خادم حقيقي',
+  roadmap:['Firebase Authentication — تسجيل دخول مجهول','Firestore — الملفات والغرف والرسائل والمحظورون','Firebase Storage — رفع الصور','Firebase Cloud Messaging — الإشعارات الفورية','خادم WebSocket — المطابقة والدردشة الفورية','WebRTC (مع STUN/TURN) — المكالمات الصوتية والمرئية'],
+  backendWarn:'تنبيه مهم: الدردشة العشوائية الحقيقية بين أشخاص على أجهزة مختلفة تحتاج إلى خادم خلفي (Backend). ملف HTML محلي لا يستطيع ربط المستخدمين ببعضهم.',
+  demoBanner:'نسخة تجريبية: المطابقة والردود محاكاة.',
+  terms_l:['استخدم TryChat فقط إذا كان عمرك 18 عاماً أو أكثر.','يُمنع التحرش وخطاب الكراهية والمحتوى العاري والاحتيال.','قد تؤدي المخالفات إلى الحظر الدائم.','المحادثات مجهولة لكن يمكن للطرف الآخر الإبلاغ عنها.'],
+  policy_l:['لا يتطلب التطبيق أي بيانات شخصية حقيقية.','في هذا النموذج تُخزَّن البيانات على جهازك فقط (localStorage).','يجب أن تُشفَّر الرسائل وتُحذف البيانات عند الطلب في النسخة الحقيقية.','تُراجَع البلاغات فقط للحفاظ على أمان المجتمع.'],
+  premTitle:'TryChat Premium', premSub:'مزايا حصرية لتجربة أفضل',
+  pf1:'دردشة بدون إعلانات', pf2:'اختيار الدولة والجنس', pf3:'التحكم بالمطابقة', pf4:'تخصيص الملف الشخصي', pf5:'أولوية في المطابقة', pf6:'مزايا إضافية مميزة',
+  basicChat:'الدردشة الأساسية', monthly:'شهري', yearly:'سنوي', perMonth:'/شهر', perYear:'/سنة', savePct:'وفّر 50%',
+  subscribe:'اشترك الآن', plansCompare:'مقارنة الخطط', free:'مجاني', currentPlan:'خطتك الحالية', cancelSub:'إلغاء الاشتراك',
+  premDemo:'تجريبي فقط — لا يتم أي دفع حقيقي.', subConfirmT:'تفعيل بريميوم (تجريبي)؟', subDone:'تم تفعيل بريميوم (تجريبي)', subCancelled:'تم إلغاء الاشتراك',
+  removeAds:'أزل الإعلانات وافتح فلاتر المطابقة', adLabel:'إعلان',
+  nAll:'الكل', nMatch:'المطابقة', nChat:'المحادثات', nSys:'النظام', nSub:'الاشتراك', markAll:'تعليم الكل كمقروء', noNotifs:'لا توجد إشعارات', clear:'مسح',
+  nt_welcome:'مرحباً بك في TryChat', nb_welcome:'رحلتك المجهولة تبدأ من هنا.',
+  nt_match:'تم العثور على مطابقة', nb_match:'شخص من {c} جاهز للدردشة معك.',
+  nt_chat:'رسالة جديدة', nb_chat:'لديك رسالة غير مقروءة في محادثاتك.',
+  nt_sys:'نصيحة أمان', nb_sys:'لا تشارك معلوماتك الشخصية مع الغرباء.',
+  nt_sub:'انتقل إلى بريميوم', nb_sub:'افتح الدردشة بدون إعلانات وفلاتر المطابقة.',
+  nt_done:'تم حفظ المحادثة', nb_done:'تم حفظ محادثتك في السجل.',
+  bot_hi:['مرحباً! 👋','أهلاً وسهلاً! شلونك؟','هلا! 😊'],
+  bot_r:['تشرفت بمعرفتك!','من أي بلد أنت؟','هذا رائع 😄','هههه صدقاً؟','احكِ لي أكثر!','أحب التعرف على أشخاص جدد 🌍','ماذا تحب أن تفعل في وقت فراغك؟','مثير للاهتمام! لم أفكر بهذه الطريقة.','😂😂','أي نوع من الموسيقى تحب؟'],
+  bot_img:['صورة جميلة! 😍','رائع، تبدو ممتازة!'], bot_stk:['😄','🔥','👍'],
+  seed1:['مرحباً! من أي بلد أنت؟','أنا من العراق 🇮🇶 وأنت؟','جميل! يوماً سعيداً.'],
+  seed2:['أهلاً 👋','هل تحب كرة القدم؟','نعم! أشجع ريال مدريد ⚽'],
+  seed3:['هلا، شلون يومك؟','جيد جداً، شكراً!'],
+  seed4:['مساء الخير!','ما اللغات التي تتحدثها؟','العربية وقليل من الإنجليزية 🙂']
+};
+
+/* Compact core translations for the other major languages (rest falls back to English) */
+const CORE_KEYS = 'tag tag2 start or guest next back cancel search chooseLang searchLang chooseCountry searchCountry randomCountries home chats profile settings notifications premium onlineNow startChat tText tImg tVoice tVideo searching cancelSearch anonymous online typeMsg report block end darkMode country language appLang'.split(' ');
+const CORE = {
+  fr:["Discutez avec des inconnus","Rencontrez de nouvelles personnes du monde entier","Commencer","ou","Explorer en invité","Suivant","Retour","Annuler","Rechercher...","Choisir la langue","Rechercher une langue...","Choisir le pays","Rechercher un pays...","Aléatoire parmi tous les pays","Accueil","Discussions","Profil","Paramètres","Notifications","Premium","utilisateurs en ligne","Démarrer le chat","Chat texte","Texte et photos","Chat vocal","Appels vidéo","Recherche d'une personne...","Annuler la recherche","Anonyme","En ligne","Écrivez un message...","Signaler","Bloquer","Terminer","Mode sombre","Pays","Langue","Langue de l'application"],
+  es:["Chatea con desconocidos","Conoce gente nueva de todo el mundo","Empezar ahora","o","Explorar como invitado","Siguiente","Atrás","Cancelar","Buscar...","Elegir idioma","Buscar un idioma...","Elegir país","Buscar un país...","Aleatorio de todos los países","Inicio","Chats","Perfil","Ajustes","Notificaciones","Premium","usuarios en línea","Iniciar chat","Chat de texto","Texto y fotos","Chat de voz","Videollamadas","Buscando a alguien adecuado...","Cancelar búsqueda","Anónimo","En línea","Escribe un mensaje...","Denunciar","Bloquear","Finalizar","Modo oscuro","País","Idioma","Idioma de la app"],
+  de:["Chatte mit Unbekannten","Lerne neue Menschen aus aller Welt kennen","Jetzt starten","oder","Als Gast erkunden","Weiter","Zurück","Abbrechen","Suchen...","Sprache wählen","Sprache suchen...","Land wählen","Land suchen...","Zufällig aus allen Ländern","Start","Chats","Profil","Einstellungen","Benachrichtigungen","Premium","Nutzer online","Chat starten","Text-Chat","Text & Fotos","Sprach-Chat","Videoanrufe","Suche nach einer passenden Person...","Suche abbrechen","Anonym","Online","Nachricht schreiben...","Melden","Blockieren","Beenden","Dunkelmodus","Land","Sprache","App-Sprache"],
+  tr:["Yabancılarla sohbet et","Dünyanın dört bir yanından yeni insanlarla tanış","Şimdi başla","veya","Misafir olarak keşfet","İleri","Geri","İptal","Ara...","Dil seç","Dil ara...","Ülke seç","Ülke ara...","Tüm ülkelerden rastgele","Ana sayfa","Sohbetler","Profil","Ayarlar","Bildirimler","Premium","kullanıcı çevrimiçi","Sohbeti başlat","Metin sohbeti","Metin ve fotoğraf","Sesli sohbet","Görüntülü arama","Uygun biri aranıyor...","Aramayı iptal et","Anonim","Çevrimiçi","Mesaj yaz...","Şikayet et","Engelle","Bitir","Karanlık mod","Ülke","Dil","Uygulama dili"],
+  ru:["Общайтесь с незнакомцами","Знакомьтесь с новыми людьми со всего мира","Начать","или","Войти как гость","Далее","Назад","Отмена","Поиск...","Выберите язык","Поиск языка...","Выберите страну","Поиск страны...","Случайно из всех стран","Главная","Чаты","Профиль","Настройки","Уведомления","Премиум","пользователей онлайн","Начать чат","Текстовый чат","Текст и фото","Голосовой чат","Видеозвонки","Ищем подходящего собеседника...","Отменить поиск","Аноним","В сети","Напишите сообщение...","Пожаловаться","Заблокировать","Завершить","Тёмная тема","Страна","Язык","Язык приложения"],
+  zh:["与陌生人聊天","结识来自世界各地的新朋友","立即开始","或","以访客身份体验","下一步","返回","取消","搜索...","选择语言","搜索语言...","选择国家","搜索国家...","从所有国家随机","首页","聊天","个人资料","设置","通知","高级会员","人在线","开始聊天","文字聊天","文字和图片","语音聊天","视频通话","正在寻找合适的人...","取消搜索","匿名","在线","输入消息...","举报","屏蔽","结束","深色模式","国家","语言","应用语言"],
+  ja:["見知らぬ人とチャット","世界中の新しい人と出会おう","今すぐ始める","または","ゲストとして見る","次へ","戻る","キャンセル","検索...","言語を選択","言語を検索...","国を選択","国を検索...","すべての国からランダム","ホーム","チャット","プロフィール","設定","通知","プレミアム","人がオンライン","チャットを始める","テキストチャット","テキストと写真","音声チャット","ビデオ通話","ぴったりの相手を探しています...","検索をキャンセル","匿名","オンライン","メッセージを入力...","通報","ブロック","終了","ダークモード","国","言語","アプリの言語"],
+  ko:["낯선 사람과 채팅","전 세계의 새로운 사람들을 만나보세요","지금 시작","또는","게스트로 둘러보기","다음","뒤로","취소","검색...","언어 선택","언어 검색...","국가 선택","국가 검색...","모든 국가에서 무작위","홈","채팅","프로필","설정","알림","프리미엄","명 접속 중","채팅 시작","텍스트 채팅","텍스트 및 사진","음성 채팅","영상 통화","적합한 상대를 찾는 중...","검색 취소","익명","온라인","메시지를 입력하세요...","신고","차단","종료","다크 모드","국가","언어","앱 언어"],
+  hi:["अजनबियों से चैट करें","दुनिया भर के नए लोगों से मिलें","अभी शुरू करें","या","अतिथि के रूप में देखें","आगे","वापस","रद्द करें","खोजें...","भाषा चुनें","भाषा खोजें...","देश चुनें","देश खोजें...","सभी देशों से यादृच्छिक","होम","चैट","प्रोफ़ाइल","सेटिंग्स","सूचनाएँ","प्रीमियम","उपयोगकर्ता ऑनलाइन","चैट शुरू करें","टेक्स्ट चैट","टेक्स्ट और फ़ोटो","वॉइस चैट","वीडियो कॉल","सही व्यक्ति खोजा जा रहा है...","खोज रद्द करें","अनाम","ऑनलाइन","संदेश लिखें...","रिपोर्ट करें","ब्लॉक करें","समाप्त करें","डार्क मोड","देश","भाषा","ऐप की भाषा"],
+  fa:["با غریبه‌ها گفتگو کنید","با افراد جدید از سراسر جهان آشنا شوید","همین حالا شروع کنید","یا","ورود به‌عنوان مهمان","بعدی","بازگشت","لغو","جستجو...","انتخاب زبان","جستجوی زبان...","انتخاب کشور","جستجوی کشور...","تصادفی از همه کشورها","خانه","گفتگوها","پروفایل","تنظیمات","اعلان‌ها","پریمیوم","کاربر آنلاین","شروع گفتگو","گفتگوی متنی","متن و تصویر","گفتگوی صوتی","تماس تصویری","در حال جستجوی فرد مناسب...","لغو جستجو","ناشناس","آنلاین","پیام خود را بنویسید...","گزارش","مسدود کردن","پایان","حالت تاریک","کشور","زبان","زبان برنامه"],
+  ur:["اجنبیوں سے چیٹ کریں","دنیا بھر کے نئے لوگوں سے ملیں","ابھی شروع کریں","یا","مہمان کے طور پر دیکھیں","اگلا","واپس","منسوخ کریں","تلاش کریں...","زبان منتخب کریں","زبان تلاش کریں...","ملک منتخب کریں","ملک تلاش کریں...","تمام ممالک سے بے ترتیب","ہوم","چیٹس","پروفائل","ترتیبات","اطلاعات","پریمیم","صارفین آن لائن","چیٹ شروع کریں","ٹیکسٹ چیٹ","ٹیکسٹ اور تصاویر","وائس چیٹ","ویڈیو کالز","مناسب شخص کی تلاش جاری ہے...","تلاش منسوخ کریں","گمنام","آن لائن","پیغام لکھیں...","رپورٹ کریں","بلاک کریں","ختم کریں","ڈارک موڈ","ملک","زبان","ایپ کی زبان"]
+};
+Object.keys(CORE).forEach(l => { I18N[l] = {}; CORE_KEYS.forEach((k, i) => I18N[l][k] = CORE[l][i]); });
+
+/* =====================================================================
+   C) LANGUAGE & COUNTRY DATA  (names come from Intl.DisplayNames)
+   ===================================================================== */
+const RTL_LANGS = new Set(['ar','fa','ur','he','ps','ckb','ug','yi','dv','sd']);
+// code:flagCountry (ISO 3166-1 alpha-2). Flags are indicative only – languages are not countries.
+const LANG_DEFS = ('ar:IQ en:GB fr:FR de:DE es:ES tr:TR it:IT ru:RU zh:CN ja:JP ko:KR hi:IN fa:IR ur:PK pt:PT nl:NL pl:PL uk:UA ro:RO el:GR cs:CZ sv:SE da:DK fi:FI nb:NO hu:HU he:IL th:TH vi:VN id:ID ms:MY bn:BD ta:IN te:IN mr:IN gu:IN kn:IN ml:IN pa:IN ne:NP si:LK my:MM km:KH lo:LA ka:GE hy:AM az:AZ kk:KZ uz:UZ tg:TJ ky:KG tk:TM mn:MN ps:AF ckb:IQ am:ET sw:KE ha:NG yo:NG ig:NG zu:ZA xh:ZA af:ZA so:SO mg:MG rw:RW bg:BG sr:RS hr:HR bs:BA sk:SK sl:SI lt:LT lv:LV et:EE sq:AL mk:MK is:IS ga:IE cy:GB mt:MT eu:ES ca:ES gl:ES be:BY lb:LU fil:PH jv:ID su:ID ht:HT mi:NZ sd:PK dv:MV eo:UN la:VA').split(' ').map(x => x.split(':'));
+
+const COUNTRY_CODES = ('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' ');
+const TOP_COUNTRIES = ['IQ','SA','EG','US','GB','CA','DE','FR','TR','AU'];                    // shown first (as in the design)
+const POPULAR_CC = ['IQ','SA','EG','US','GB','CA','DE','FR','TR','AU','AE','JO','MA','DZ','TN','KW','QA','LB','SY','IT','ES','BR','MX','RU','IN','PK','ID','JP','KR','NL','SE','PL','UA','CN','NG','ZA','KE'];
+
+/* Avatars: [emoji, gradient]. Index 0 = default silhouette */
+const AVATARS = [['','#6d3df2,#22d3ee'],['🦊','#f59e0b,#ef4444'],['🐼','#64748b,#0f172a'],['🦁','#f59e0b,#b45309'],['🐯','#fb923c,#c2410c'],['🐨','#94a3b8,#475569'],['🦄','#ec4899,#8b5cf6'],['🐙','#a855f7,#6d28d9'],['🦉','#a16207,#78350f'],['🐲','#10b981,#047857'],['🚀','#3b82f6,#1d4ed8'],['🌙','#6366f1,#312e81'],['⭐','#fbbf24,#f97316']];
+const EMOJIS = '😀 😁 😂 🤣 😊 😍 😘 😎 🤩 🥳 😇 🙂 😉 😋 🤔 😴 😢 😭 😡 🤯 😱 🙄 😬 🤗 👍 👎 👏 🙏 💪 👋 ✌️ 🤝 ❤️ 💜 🔥 ✨ 🎉 🌍 ⚽ 🎵'.split(' ');
+const STICKERS = ['😄','😍','🔥','🎉','👍','❤️','😂','🤝','🌍','🥳'];
+
+/* =====================================================================
+   D) STATE  (persisted in localStorage)
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+const randHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+function guessCountry() {
+  try { const r = (navigator.language || '').split('-')[1]; if (r && COUNTRY_CODES.includes(r.toUpperCase())) return r.toUpperCase(); } catch (e) {}
+  return 'IQ';
+}
+function defaults() {
+  return {
+    uid:uid(), key:randHex(16), adult:false, myGender:'none', lang:'ar', country:'ALL', myCountry:guessCountry(), gender:'any', chatType:'text',
+    theme:(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
+    nick:'', avatar:0, joined:Date.now(), onboarded:false, safetySeen:false, seeded:false,
+    notif:{ on:true, sound:false, browser:false }, privacy:{ showCountry:true, showOnline:true, allowImages:true, blurImages:true },
+    audio:{ mic:true, volume:80, noise:true }, video:{ camera:true, quality:'hd', mirror:true },
+    blocked:[], history:[], notifs:[], premium:null
+  };
+}
+function loadState() {
+  const d = defaults();
+  try {
+    const raw = JSON.parse(localStorage.getItem(CONFIG.storageKey) || 'null');
+    if (raw) { for (const k in raw) d[k] = (raw[k] && typeof raw[k] === 'object' && !Array.isArray(raw[k]) && d[k] && typeof d[k] === 'object') ? { ...d[k], ...raw[k] } : raw[k]; }
+  } catch (e) {}
+  return d;
+}
+let S = loadState();
+function save() { try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(S)); } catch (e) {} }
+function setPath(path, val) { const p = path.split('.'); let o = S; while (p.length > 1) o = o[p.shift()]; o[p[0]] = val; save(); }
+
+/* =====================================================================
+   E) HELPERS: i18n, formatting, icons, flags, avatars
+   ===================================================================== */
+function t(k, vars) {
+  let v = I18N[S.lang] && I18N[S.lang][k];
+  if (v == null) v = I18N.en[k];
+  if (v == null) return k;
+  if (vars && typeof v === 'string') v = v.replace(/\{(\w+)\}/g, (m, n) => vars[n] ?? m);
+  return v;
+}
+const isRTL = () => RTL_LANGS.has(S.lang);
+const loc = () => S.lang + '-u-nu-latn';
+function fmtNum(n) { try { return new Intl.NumberFormat(loc()).format(n); } catch (e) { return String(n); } }
+function fmtTime(ts) { try { return new Date(ts).toLocaleTimeString(loc(), { hour:'2-digit', minute:'2-digit' }); } catch (e) { return new Date(ts).toTimeString().slice(0, 5); } }
+function fmtDate(ts) { try { return new Date(ts).toLocaleDateString(loc(), { year:'numeric', month:'long', day:'numeric' }); } catch (e) { return new Date(ts).toDateString(); } }
+function fmtPrice(p) { return p.cur + p.price.toFixed(2); }
+function rel(ts) {
+  const d = (ts - Date.now()) / 1000, a = Math.abs(d);
+  try {
+    const f = new Intl.RelativeTimeFormat(loc(), { numeric:'auto' });
+    if (a < 60) return f.format(0, 'second');
+    if (a < 3600) return f.format(Math.round(d / 60), 'minute');
+    if (a < 86400) return f.format(Math.round(d / 3600), 'hour');
+    return f.format(Math.round(d / 86400), 'day');
+  } catch (e) { return fmtTime(ts); }
+}
+
+const IC = {
+  globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  pin:'<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  message:'<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+  home:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  search:'<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  send:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+  gift:'<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
+  smile:'<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>',
+  alert:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+  ban:'<circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>',
+  trash:'<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+  chevL:'<polyline points="15 18 9 12 15 6"/>', chevR:'<polyline points="9 18 15 12 9 6"/>',
+  check:'<polyline points="20 6 9 17 4 12"/>', x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  moon:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  crown:'<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
+  mic:'<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>',
+  video:'<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+  phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  help:'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+  info:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  camera:'<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  skip:'<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
+  volume:'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>',
+  mail:'<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="22,6 12,13 2,6"/>',
+  star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  zap:'<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  dots:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+  micoff:'<line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/>',
+  youtube:'<path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58A2.78 2.78 0 0 0 3.4 19.6C5.12 20 12 20 12 20s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58z"/><polygon points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02"/>'
+};
+function ic(n, cls = '') { return `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`; }
+
+let _lg = 0;
+function logo(size = 120) {
+  const i = ++_lg;
+  return `<svg width="${size}" height="${size * .92}" viewBox="0 0 120 110" aria-label="TryChat"><defs>
+  <linearGradient id="la${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+  <linearGradient id="lb${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#4c1fd6"/></linearGradient></defs>
+  <ellipse cx="60" cy="58" rx="55" ry="21" transform="rotate(-24 60 58)" fill="none" stroke="url(#la${i})" stroke-width="5" opacity=".95"/>
+  <path d="M18 18h46a12 12 0 0 1 12 12v18a12 12 0 0 1-12 12H40L26 74V60h-8A12 12 0 0 1 6 48V30a12 12 0 0 1 12-12z" fill="#fff"/>
+  <circle cx="24" cy="39" r="4.2" fill="#5b2de0"/><circle cx="38" cy="39" r="4.2" fill="#5b2de0"/><circle cx="52" cy="39" r="4.2" fill="#5b2de0"/>
+  <path d="M60 52h38a12 12 0 0 1 12 12v16a12 12 0 0 1-12 12h-4v12L78 92H60a12 12 0 0 1-12-12V64a12 12 0 0 1 12-12z" fill="url(#lb${i})"/>
+  <circle cx="64" cy="72" r="4" fill="#fff"/><circle cx="78" cy="72" r="4" fill="#fff"/><circle cx="92" cy="72" r="4" fill="#fff"/></svg>`;
+}
+const IS_WIN = /Windows/i.test(navigator.userAgent);
+function flag(cc) {
+  if (!cc || cc === 'ALL') return '<span class="fl">🌐</span>';
+  if (IS_WIN) return `<span class="fl fl-cc">${cc}</span>`;       // Windows has no flag emoji → ISO badge
+  try { return `<span class="fl">${String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0)))}</span>`; } catch (e) { return `<span class="fl fl-cc">${cc}</span>`; }
+}
+function avatar(i, size = 44) {
+  const [e, g] = AVATARS[i] || AVATARS[0]; const [a, b] = g.split(',');
+  return `<span class="av" style="--s:${size}px;background:linear-gradient(135deg,${a},${b})">${i ? e : ic('user')}</span>`;
+}
+
+/* Intl.DisplayNames wrappers + caches */
+const _dn = {}, _cache = {};
+function dn(locale, type) {
+  const k = locale + type;
+  if (_dn[k] === undefined) { try { _dn[k] = new Intl.DisplayNames([locale], { type }); } catch (e) { _dn[k] = null; } }
+  return _dn[k];
+}
+function langName(code, inLocale) { try { const r = dn(inLocale, 'language')?.of(code); return r && r !== code ? r : code.toUpperCase(); } catch (e) { return code.toUpperCase(); } }
+const nativeName = code => { const n = langName(code, code); return n.charAt(0).toLocaleUpperCase(code) + n.slice(1); };
+function countryName(cc, lang = S.lang) {
+  if (cc === 'ALL') return t('randomCountries');
+  try { return dn(lang, 'region')?.of(cc) || cc; } catch (e) { return cc; }
+}
+function countriesSorted() {
+  const key = 'c_' + S.lang;
+  if (_cache[key]) return _cache[key];
+  const coll = (() => { try { return new Intl.Collator(S.lang); } catch (e) { return new Intl.Collator(); } })();
+  const all = COUNTRY_CODES.map(cc => ({ cc, name: countryName(cc) }));
+  const top = TOP_COUNTRIES.map(cc => all.find(x => x.cc === cc));
+  const rest = all.filter(x => !TOP_COUNTRIES.includes(x.cc)).sort((a, b) => coll.compare(a.name, b.name));
+  return _cache[key] = top.concat(rest);
+}
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const nick = () => S.nick || t('anonymous');
+const genderLabel = () => ({ any:t('genderAny'), male:t('male'), female:t('female') }[S.gender]);
+
+/* =====================================================================
+   F) APPLY LANGUAGE / THEME
+   ===================================================================== */
+function applyLang() {
+  const h = document.documentElement; h.lang = S.lang; h.dir = isRTL() ? 'rtl' : 'ltr';
+  document.title = 'TryChat – ' + t('tag');
+}
+function applyTheme() {
+  document.documentElement.dataset.theme = S.theme;
+  const m = $('#metaTheme'); if (m) m.content = S.theme === 'dark' ? '#0a0725' : '#6d3df2';
+}
+function setLang(code) { S.lang = code; save(); applyLang(); refresh(); updateChrome(); }
+
+/* =====================================================================
+   G) UI PRIMITIVES: toast, modal, confirm, sound
+   ===================================================================== */
+function toast(msg, icon = 'check', sub = '') {
+  const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = `<span class="ti">${ic(icon)}</span><div>${esc(msg)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 2800);
+}
+function modal({ title, body = '', actions = [] }) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${title ? `<h3 class="mt">${title}</h3>` : ''}<div class="mb">${body}</div>${actions.length ? '<div class="mact"></div>' : ''}</div>`;
+  const close = () => { if (ov._c) return; ov._c = 1; ov.classList.add('out'); setTimeout(() => ov.remove(), 180); };
+  const box = $('.mact', ov);
+  actions.forEach(a => {
+    const b = document.createElement('button'); b.className = 'btn ' + (a.cls || 'btn-primary'); b.innerHTML = a.label;
+    b.onclick = () => { if (a.fn && a.fn(ov, close) === false) return; close(); };
+    box.appendChild(b);
+  });
+  ov.addEventListener('mousedown', e => { if (e.target === ov) close(); });
+  ov.close = close; $('#layer').appendChild(ov); return ov;
+}
+function closeModals() { $$('.ov').forEach(o => o.close && o.close()); }
+function confirmBox({ title, msg = '', ok, danger, fn }) {
+  return modal({ title, body: `<p class="mmsg">${msg}</p>`, actions: [{ label: t('cancel'), cls: 'btn-ghost' }, { label: ok || t('confirm'), cls: danger ? 'btn-danger' : 'btn-primary', fn }] });
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = $$('.ov').pop(); if (o && o.close) o.close(); } });
+function beep() {
+  try { const A = window.AudioContext || window.webkitAudioContext; const c = new A(), o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.setValueAtTime(.08, c.currentTime); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + .25); o.start(); o.stop(c.currentTime + .26); } catch (e) {}
+}
+
+/* =====================================================================
+   H) BACKEND ADAPTER  –  replace the bodies with real services later.
+   NOTE: real random chat between different devices REQUIRES a server.
+   A local HTML file cannot connect two users. Everything below is a mock.
+   ===================================================================== */
+/* ---- tiny sync SHA-256 (works on http:// too, where crypto.subtle is unavailable) – used for the proof-of-work ---- */
+const SHA_K = (() => { const k = []; for (let n = 2; k.length < 64; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (p) k.push(Math.floor((Math.cbrt(n) % 1) * 4294967296)); } return k; })();
+const SHA_H = (() => { const h = []; for (let n = 2; h.length < 8; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (p) h.push(Math.floor((Math.sqrt(n) % 1) * 4294967296)); } return h; })();
+function sha256(str) {
+  const m = []; for (let i = 0; i < str.length; i++) m.push(str.charCodeAt(i) & 255);
+  const l = m.length * 8; m.push(0x80); while (m.length % 64 !== 56) m.push(0);
+  for (let i = 7; i >= 0; i--) m.push(i > 3 ? 0 : (l >>> (i * 8)) & 255);
+  const h = SHA_H.slice(), w = new Array(64), rr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < m.length; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (m[o + 4 * i] << 24) | (m[o + 4 * i + 1] << 16) | (m[o + 4 * i + 2] << 8) | m[o + 4 * i + 3];
+    for (let i = 16; i < 64; i++) { const s0 = rr(w[i - 15], 7) ^ rr(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = rr(w[i - 2], 17) ^ rr(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (hh + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i]) | 0, t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0; h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+  }
+  const out = []; h.forEach(x => out.push((x >>> 24) & 255, (x >>> 16) & 255, (x >>> 8) & 255, x & 255)); return out;
+}
+function solvePow(nonce, bits) {
+  for (let i = 0; ; i++) { const h = sha256(nonce + i); let z = 0; for (const b of h) { if (b === 0) { z += 8; continue; } z += Math.clz32(b) - 24; break; } if (z >= bits) return String(i); }
+}
+function serverURL() {
+  const q = new URLSearchParams(location.search).get('server'); if (q) return q;
+  if (CONFIG.serverUrl) return CONFIG.serverUrl;
+  if (location.protocol === 'http:' || location.protocol === 'https:') return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+  return '';                                   // file:// → demo mode (no server)
+}
+function shrinkImage(file, max = 800) {
+  return new Promise((res, rej) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', .72)); };
+    img.onerror = rej; img.src = u;
+  });
+}
+const liveNote = () => API.live ? t('liveNote') : t('demoBanner');
+const simNote = () => API.live ? t('liveSys') : t('simNote');
+function setLive(on) {
+  $$('[data-livenote]').forEach(e => e.textContent = liveNote());
+  $$('[data-srv]').forEach(e => { e.textContent = (on ? '● ' + t('srvOn') : '○ ' + t('srvOff')); e.style.color = on ? 'var(--ok)' : 'var(--muted)'; });
+}
+/* server → client premium state (live mode: the server is the source of truth) */
+function applyServerPremium(p, announce) {
+  const had = !!S.premium; S.premium = p ? { plan: p.plan, until: p.until, since: Date.now() } : null; if (!p) S.gender = 'any'; save();
+  if (announce && p && !had) { pushNotif('sub', 'subdone', 'subdone', null, true); toast(t('subDone'), 'crown'); }
+  if (announce && !p && had) toast(t('subCancelled'), 'x');
+  if (announce || had !== !!p) refresh();
+}
+const ERR_KEYS = { rate: 'rateLimit', image_rejected: 'imgRejected', payment_not_configured: 'payNotCfg', adult_required: 'adultReq' };
+/* ---- API: talks to server.js over WebSocket when available, otherwise falls back to the local demo ---- */
+const API = {
+  _listeners: [], live: false, ws: null, pid: '', _retry: 0, _res: null, _tt: 0, banned: false,
+  connect() {
+    const url = serverURL(); if (!url || this.ws || this.banned || !S.adult) return;
+    try {
+      const ws = this.ws = new WebSocket(url);
+      ws.onopen = () => this._hello();
+      ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } this._in(m); };
+      ws.onclose = () => { this.ws = null; const was = this.live; this.live = false; setLive(false); if (this._res) { this._res.rej('lost'); this._res = null; } if (was) this._emit({ type: 'left' }); if (!this.banned) setTimeout(() => this.connect(), Math.min(15000, 1000 * 2 ** Math.min(++this._retry, 4))); };
+      ws.onerror = () => {};
+    } catch (e) {}
+  },
+  _hello(pow) { this._send({ type: 'hello', uid: S.uid, key: S.key, adult: true, pow }); },
+  _send(o) { if (this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify(o)); return true; } return false; },
+  _in(m) {
+    if (m.type === 'challenge') setTimeout(() => this._hello(solvePow(m.nonce, m.bits)), 10);
+    else if (m.type === 'hello') { this.live = true; this._retry = 0; this.pid = m.pid; online = m.online; setLive(true); applyServerPremium(m.premium, false); $$('[data-online]').forEach(e => e.textContent = fmtNum(online)); }
+    else if (m.type === 'online') { online = m.n; $$('[data-online]').forEach(e => e.textContent = fmtNum(online)); }
+    else if (m.type === 'matched') { if (this._res) { this._res.res({ room: m.room, partner: { cc: m.cc || '', av: m.av | 0, pid: m.pid }, init: !!m.init }); this._res = null; } }
+    else if (m.type === 'premium') applyServerPremium(m.premium, true);
+    else if (m.type === 'banned') { this.banned = true; const d = new Date(m.until).toLocaleString(); modal({ title: ic('ban') + ' ' + t('bannedT'), body: `<p class="mmsg">${esc(t('bannedM', { d, r: m.reason || '-' }))}</p>` }); }
+    else if (m.type === 'error') {
+      if (m.code === 'auth') { S.uid = uid(); S.key = randHex(16); save(); return; }                 // uid collision → fresh identity on reconnect
+      toast(t(ERR_KEYS[m.code] || 'connLost'), 'alert');
+    }
+    else if (['msg', 'typing', 'left', 'signal'].includes(m.type)) this._emit(m);
+  },
+  /** returns {promise, cancel()} – resolves with {room, partner:{cc,av,pid}, init} */
+  findMatch(filters) {
+    if (this.live) {
+      let h = {}; const promise = new Promise((res, rej) => { h = { res, rej }; });
+      this._res = h;
+      this._send({ type: 'queue', f: { cc: S.myCountry, hide: !S.privacy.showCountry, av: S.avatar, g: S.myGender, target: filters.country, want: filters.gender, lang: filters.lang, ctype: filters.type } });
+      return { promise, cancel: () => { this._send({ type: 'cancel' }); h.rej('cancel'); if (this._res === h) this._res = null; } };
+    }
+    let timer, rejectFn;                                              // ---- demo mode ----
+    const promise = new Promise((res, rej) => { rejectFn = rej; timer = setTimeout(() => { const cc = filters.country === 'ALL' ? pick(POPULAR_CC) : filters.country; res({ room: uid(), partner: { cc, av: rnd(1, AVATARS.length - 1) } }); }, rnd(2800, 4800)); });
+    return { promise, cancel() { clearTimeout(timer); rejectFn && rejectFn('cancel'); } };
+  },
+  async sendMessage(room, msg) { if (this.live) this._send({ type: 'msg', ...msg }); else MockPeer.onUserMessage(msg); return true; },
+  typing() { if (!this.live || Date.now() - this._tt < 2500) return; this._tt = Date.now(); this._send({ type: 'typing', on: true }); },
+  leave() { if (this.live) this._send({ type: 'leave' }); },
+  onMessage(cb) { this._listeners.push(cb); },
+  _emit(m) { this._listeners.forEach(f => f(m)); },
+  async uploadImage(file) { return this.live ? shrinkImage(file) : URL.createObjectURL(file); },   // production: Firebase Storage → URL
+  async report(p) { this._send({ type: 'report', reason: p.reason, details: p.details || '' }); return true; },
+  async blockUser() { this._send({ type: 'block' }); return true; },
+  async unblock(pid) { if (pid) this._send({ type: 'unblock', pid }); return true; },
+  signal(data) { this._send({ type: 'signal', data }); },           // WebRTC signaling relay
+  async startCall() { return true; },
+  async signInAnonymously() { return { uid: S.uid }; },
+  async updateProfile() { save(); return true; },
+  async subscribe(plan) { if (this.live) this._send({ type: 'subscribe', plan }); return true; },   // production: payment provider → server verifies → server sends 'premium'
+  cancelSub() { this._send({ type: 'cancelsub' }); },
+  async registerPush() { return true; }
+};
+/* Simulated stranger – delete when a real backend exists */
+const MockPeer = {
+  used: new Set(), t1: 0, t2: 0,
+  reset() { clearTimeout(this.t1); clearTimeout(this.t2); this.used.clear(); },
+  say(delay, msg) {
+    this.t1 = setTimeout(() => { API._emit({ type: 'typing', on: true }); this.t2 = setTimeout(() => { API._emit({ type: 'typing', on: false }); API._emit({ type: 'msg', ...msg, t: Date.now() }); }, rnd(1100, 2400)); }, delay);
+  },
+  greet() { this.say(rnd(900, 1600), { text: pick(t('bot_hi')) }); },
+  onUserMessage(m) {
+    clearTimeout(this.t1); clearTimeout(this.t2);
+    if (m.img) return this.say(rnd(700, 1200), { text: pick(t('bot_img')) });
+    if (m.sticker) return this.say(rnd(700, 1200), { text: pick(t('bot_stk')), sticker: true });
+    const pool = t('bot_r').filter((_, i) => !this.used.has(i)); const list = pool.length ? pool : (this.used.clear(), t('bot_r'));
+    const txt = pick(list); this.used.add(t('bot_r').indexOf(txt));
+    this.say(rnd(800, 1500), { text: txt });
+  }
+};
+
+/* =====================================================================
+   I) ONLINE COUNTER + NOTIFICATIONS
+   ===================================================================== */
+let online = CONFIG.onlineBase + rnd(-300, 600);
+setInterval(() => { if (API.live) return; online = Math.max(9000, online + rnd(-14, 22)); $$('[data-online]').forEach(e => e.textContent = fmtNum(online)); }, 2500);   // fake counter only in demo mode
+
+const NTYPE = { match:['users','#7c4dff'], chat:['message','#22d3ee'], sys:['shield','#f59e0b'], sub:['crown','#e11d8f'] };
+function pushNotif(type, tk, bk, vars, silent) {
+  S.notifs.unshift({ id: uid(), type, tk, bk, vars: vars || {}, ts: Date.now(), read: false }); S.notifs = S.notifs.slice(0, 60); save(); updateBadges();
+  if (!silent && S.notif.on) { toast(t('nt_' + tk), NTYPE[type][0], t('nb_' + bk, vars)); if (S.notif.sound) beep(); }
+  if (route.name === 'notifications') refresh();
+}
+const unread = () => S.notifs.filter(n => !n.read).length;
+function updateBadges() { const n = unread(); $$('[data-badge]').forEach(b => { b.textContent = n > 9 ? '9+' : n; b.classList.toggle('on', n > 0); }); }
+function seedDemo() {
+  if (S.seeded) return; S.seeded = true;
+  if (serverURL()) { S.history = []; S.blocked = []; S.notifs = [{ id: uid(), type: 'sys', tk: 'welcome', bk: 'welcome', vars: {}, ts: Date.now(), read: false }]; save(); return; }   // live mode: no fake data
+  const now = Date.now(), M = 60000;
+  const mk = (lines, cc, av, ago, type) => ({ id: uid(), partner: { cc, av }, type, last: now - ago, msgs: lines.map((x, i) => ({ from: i % 2 ? 'me' : 'them', text: x, t: now - ago - (lines.length - i) * 40000 })) });
+  S.history = [
+    mk(t('seed1'), 'US', 1, 25 * M, 'text'), mk(t('seed2'), 'ES', 6, 3 * 3600000, 'image'),
+    mk(t('seed3'), 'TR', 3, 26 * 3600000, 'text'), mk(t('seed4'), 'FR', 9, 3 * 86400000, 'voice')
+  ];
+  S.blocked = [{ id: uid(), cc: 'RU', av: 8, at: now - 2 * 86400000 }];
+  const n = (type, tk, bk, ago, read, vars) => ({ id: uid(), type, tk, bk, vars: vars || {}, ts: now - ago, read });
+  S.notifs = [n('sub', 'sub', 'sub', 20 * M, false), n('match', 'match', 'match', 2 * 3600000, false, { c: countryName('CA') }), n('chat', 'chat', 'chat', 5 * 3600000, true), n('sys', 'sys', 'sys', 86400000, true), n('sys', 'welcome', 'welcome', 2 * 86400000, true)];
+  save();
+}
+
+/* =====================================================================
+   J) ROUTER  (pages register themselves in PAGES)
+   chrome: 'full' (no navigation) | 'tabs' (bottom nav + sidebar) | 'sub' (sidebar only)
+   ===================================================================== */
+const PAGES = {}; const ACT = {}; const CHG = {};
+let route = { name: '', params: {} }; let stack = []; let timers = [];
+const addTimer = (fn, ms, loop) => { const id = (loop ? setInterval : setTimeout)(fn, ms); timers.push([id, loop]); return id; };
+const clearTimers = () => { timers.forEach(([id, l]) => l ? clearInterval(id) : clearTimeout(id)); timers = []; };
+
+function go(name, params = {}, opt = {}) {
+  if (name === 'chat' && !Chat.cur && !params.hid) name = 'home';
+  const P0 = PAGES[route.name]; if (P0 && P0.leave) P0.leave();
+  clearTimers();
+  if (!opt.replace && route.name) stack.push(route);
+  route = { name, params }; UI.q = { lang:'', country:'', hist:'' }; draw(opt.back ? 'back-in' : '');
+}
+function back() {
+  const P0 = PAGES[route.name]; if (P0 && P0.leave) P0.leave(); clearTimers();
+  const p = stack.pop(); if (!p) { route = { name: 'home', params: {} }; } else route = p;
+  if (route.name === 'chat' && !Chat.cur && !route.params.hid) route = { name: 'home', params: {} };
+  UI.q = { lang:'', country:'', hist:'' }; draw('back-in');
+}
+function draw(cls = '', isRefresh = false) {
+  const P = PAGES[route.name]; const view = $('#view'); const old = $('.page', view); const sc = isRefresh && old ? old.scrollTop : 0;
+  view.innerHTML = P.render(route.params);
+  const pg = $('.page', view); if (pg && cls) pg.classList.add(cls);
+  if (pg && isRefresh) { pg.style.animation = 'none'; pg.scrollTop = sc; }
+  if (P.mount) P.mount(view, route.params, isRefresh);
+  updateChrome(); updateBadges();
+}
+function refresh() { if (route.name) draw('', true); }
+
+const NAV_ITEMS = [['home', 'home', 'home'], ['history', 'message', 'chats'], ['profile', 'user', 'profile']];
+const SIDE_ITEMS = [['home', 'home', 'home'], ['history', 'message', 'chats'], ['notifications', 'bell', 'notifications'], ['profile', 'user', 'profile'], ['settings', 'settings', 'settings'], ['premium', 'crown', 'premium']];
+function updateChrome() {
+  const P = PAGES[route.name]; if (!P) return; const app = $('#app');
+  app.classList.toggle('hasnav', P.chrome === 'tabs'); app.classList.toggle('side', P.chrome !== 'full');
+  const cur = P.nav || route.name;
+  $('#bottomnav').innerHTML = NAV_ITEMS.map(([p, i, k]) => `<button class="bn ${cur === p ? 'on' : ''}" data-act="go" data-to="${p}" data-root="1">${ic(i)}<span>${t(k)}</span></button>`).join('');
+  $('#sidebar').innerHTML = `<div class="brand-mini">${logo(40)}<b>Try<span>Chat</span></b></div>` +
+    SIDE_ITEMS.map(([p, i, k]) => `<button class="snav ${cur === p ? 'on' : ''}" data-act="go" data-to="${p}" data-root="1">${ic(i)}<span>${t(k)}</span>${p === 'notifications' ? '<em class="badge" data-badge></em>' : ''}</button>`).join('') +
+    `<div class="sb-foot"><span class="dot"></span> <b data-online>${fmtNum(online)}</b> ${t('onlineNow')}</div>`;
+  updateBadges();
+}
+
+/* =====================================================================
+   K) CHAT ENGINE
+   ===================================================================== */
+Object.assign(I18N.en, { nt_subdone:'Premium activated', nb_subdone:'Enjoy ad-free chatting and match filters.' });
+Object.assign(I18N.ar, { nt_subdone:'تم تفعيل بريميوم', nb_subdone:'استمتع بدردشة بلا إعلانات وفلاتر المطابقة.' });
+Object.assign(I18N.en, { connLost:'Connection to the server was lost', partnerLeft:'The other person left the chat', imgBlocked:'A photo was blocked by your privacy settings',
+  liveNote:'Connected to the TryChat server — you are matched with real people.', liveSys:'Connected to a real person — stay safe', srvOn:'Server connected', srvOff:'Demo mode (no server)',
+  myGender:'My gender', genderNone:'Prefer not to say', myGenderNote:'Optional. Used only for match filters.' });
+Object.assign(I18N.ar, { connLost:'انقطع الاتصال بالسيرفر', partnerLeft:'غادر الطرف الآخر المحادثة', imgBlocked:'تم حجب صورة بحسب إعدادات الخصوصية',
+  liveNote:'متصل بسيرفر TryChat — تتم مطابقتك مع أشخاص حقيقيين.', liveSys:'متصل بشخص حقيقي — ابقَ آمناً', srvOn:'السيرفر متصل', srvOff:'الوضع التجريبي (بدون سيرفر)',
+  myGender:'جنسي', genderNone:'أفضّل عدم الذكر', myGenderNote:'اختياري. يُستخدم فقط لفلاتر المطابقة.' });
+Object.assign(I18N.en, {
+  ageT:'Adults only (18+)', ageM:'TryChat connects you with strangers. By continuing you confirm that you are 18 or older and accept the Terms of use and Privacy policy.', ageYes:'I am 18 or older', ageNo:'I am under 18', ageNoToast:'Sorry, TryChat is for adults only',
+  bannedT:'Access suspended', bannedM:'Your access is suspended until {d}. Reason: {r}', rateLimit:'You are sending too fast', imgRejected:'The photo was rejected by safety checks', payNotCfg:'Payments are not enabled on this server yet', adultReq:'Please confirm that you are 18+',
+  browserNotif:'Browser notifications', notifDenied:'Notification permission was denied', installApp:'Install TryChat on this device',
+  reportNote:'When you report, the last messages of this chat are shared with moderators.',
+  legalNote:'Template text for the prototype. Have it reviewed by a lawyer for your country before launching.',
+  terms_l:['You must be 18 or older to use TryChat.','Do not share personal data, harass, threaten, spam or advertise. Nudity, sexual content involving anyone, hate speech, scams and illegal content are strictly forbidden.','Do not try to bypass bans, filters or security measures.','You are responsible for what you send. Other users may report you, and reported content may be reviewed by moderators.','We may suspend or ban accounts at any time to keep the community safe.','The service is provided as is, without warranty.'],
+  policy_l:['No real name, email or phone number is required. We identify your device with a random anonymous ID.','Messages are relayed live and are not stored on the server. Only a short in-memory snapshot of recent text is kept while a chat is active, and it is saved only if someone reports the chat.','We store: your anonymous ID, a hashed IP address for abuse prevention, block lists, reports and premium status.','Photos are resized and relayed to the other person; they are not stored. A third-party safety check may scan them if the operator enables it.','Your settings and chat history are stored on your device. You can erase them at any time from Settings → Sign out & reset.','Voice and video calls are peer-to-peer (WebRTC) and are not recorded.','Contact the operator to request deletion of server-side data.'] });
+Object.assign(I18N.ar, {
+  ageT:'للبالغين فقط (+18)', ageM:'يربطك TryChat بغرباء. بالمتابعة تؤكد أن عمرك 18 عاماً أو أكثر وأنك توافق على شروط الاستخدام وسياسة الخصوصية.', ageYes:'عمري 18 سنة أو أكثر', ageNo:'عمري أقل من 18', ageNoToast:'عذراً، TryChat للبالغين فقط',
+  bannedT:'تم تعليق الوصول', bannedM:'تم تعليق وصولك حتى {d}. السبب: {r}', rateLimit:'ترسل بسرعة كبيرة', imgRejected:'تم رفض الصورة بواسطة فحص الأمان', payNotCfg:'الدفع غير مفعّل على هذا السيرفر بعد', adultReq:'يرجى تأكيد أن عمرك 18+',
+  browserNotif:'إشعارات المتصفح', notifDenied:'تم رفض إذن الإشعارات', installApp:'ثبّت TryChat على هذا الجهاز',
+  reportNote:'عند الإبلاغ تُشارَك آخر رسائل هذه المحادثة مع المشرفين.',
+  legalNote:'نص نموذجي للنسخة التجريبية. يجب مراجعته من محامٍ حسب قوانين بلدك قبل الإطلاق.',
+  terms_l:['يجب أن يكون عمرك 18 عاماً أو أكثر لاستخدام TryChat.','يُمنع مشاركة البيانات الشخصية والتحرش والتهديد والرسائل المزعجة والإعلانات. ويُمنع منعاً باتاً العري والمحتوى الجنسي المتعلق بأي شخص وخطاب الكراهية والاحتيال والمحتوى غير القانوني.','يُمنع محاولة تجاوز الحظر أو الفلاتر أو إجراءات الأمان.','أنت مسؤول عما ترسله. قد يبلّغ عنك المستخدمون وقد يراجع المشرفون المحتوى المُبلَّغ عنه.','يحق لنا تعليق الحسابات أو حظرها في أي وقت للحفاظ على أمان المجتمع.','تُقدَّم الخدمة كما هي دون ضمانات.'],
+  policy_l:['لا نطلب اسماً حقيقياً ولا بريداً ولا رقم هاتف. نعرّف جهازك برقم مجهول عشوائي.','تُمرَّر الرسائل مباشرة ولا تُخزَّن على السيرفر. يُحتفظ فقط بلقطة قصيرة من آخر النصوص في الذاكرة أثناء المحادثة، ولا تُحفظ إلا إذا أبلغ أحد عن المحادثة.','نخزّن: رقمك المجهول، وبصمة مشفّرة لعنوان IP لمنع الإساءة، وقوائم الحظر، والبلاغات، وحالة الاشتراك.','تُصغَّر الصور وتُمرَّر للطرف الآخر ولا تُخزَّن. وقد تُفحص بخدمة أمان خارجية إذا فعّلها المشغّل.','إعداداتك وسجل محادثاتك محفوظان على جهازك. يمكنك مسحها في أي وقت من الإعدادات ← تسجيل الخروج.','المكالمات الصوتية والمرئية مباشرة بين الطرفين (WebRTC) ولا تُسجَّل.','تواصل مع المشغّل لطلب حذف البيانات المخزّنة على السيرفر.'] });
+const UI = { q:{ lang:'', country:'', hist:'' }, nf:'all', plan:'yearly', reason:null, panel:null };
+
+function sysNotify(title, body) {
+  if (!document.hidden || !S.notif.browser || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try { new Notification(title, { body, tag: 'trychat', icon: '/icon-192.png' }); } catch (e) {}      // no message content is shown on purpose
+}
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (route.name === 'settings') refresh(); });
+ACT.installApp = () => { if (installEvt) { installEvt.prompt(); installEvt = null; } };
+const Chat = {
+  cur: null, stream: null, callOn: false, callStart: 0,
+  start(p) { MockPeer.reset(); this.stopMedia(); RTC.reset(); this.cur = { id: uid(), room: p.room, partner: p.partner, init: !!p.init, msgs: [], type: S.chatType, ended: false, started: Date.now(), opened: false }; UI.panel = null; },
+  canImg() { return this.cur && (this.cur.type === 'image' || this.cur.type === 'video'); },
+  push(m) { m.t = m.t || Date.now(); this.cur.msgs.push(m); appendMsg(m); },
+  send(text) {
+    const c = this.cur; if (!c || c.ended) return; text = (text || '').trim(); if (!text) return;
+    this.push({ from: 'me', text }); const i = $('#cinput'); if (i) { i.value = ''; i.focus(); } API.sendMessage(c.room, { text });
+  },
+  sticker(e) { const c = this.cur; if (!c || c.ended) return; this.push({ from: 'me', text: e, sticker: true }); API.sendMessage(c.room, { sticker: true, text: e }); closePanel(); },
+  async sendImage(file) {
+    const c = this.cur; if (!c || c.ended || !file) return; const url = await API.uploadImage(file);
+    this.push({ from: 'me', img: url, text: '' }); API.sendMessage(c.room, { img: url });
+  },
+  receive(m) {
+    if (m.type === 'left') return this.partnerLeft();
+    const c = this.cur; if (!c || c.ended || c.fromHistory) return;
+    if (m.type === 'typing') { showTyping(m.on); if (m.on) { clearTimeout(this._tt); this._tt = setTimeout(() => showTyping(false), 4000); } return; }
+    if (m.type === 'signal') return RTC.handle(m.data);
+    if (m.type === 'msg') {
+      showTyping(false);
+      if (m.img) {
+        if (!/^data:image\/(jpeg|png|webp);base64,/.test(m.img)) return;
+        if (!S.privacy.allowImages) return this.push({ from: 'sys', text: t('imgBlocked') });
+      }
+      this.push({ from: 'them', text: m.text || '', sticker: m.sticker, img: m.img, t: m.t || Date.now() }); sysNotify(t('nt_chat'), t('nb_chat'));
+    }
+  },
+  partnerLeft() { const c = this.cur; if (!c || c.ended || c.fromHistory) return; toast(t('partnerLeft'), 'users'); this.finish(); refresh(); },
+  onOpen() {
+    const c = this.cur; if (!S.safetySeen) showSafety();
+    API.startCall && c.type !== 'text' && c.type !== 'image' && this.startCall();
+    if (!API.live) MockPeer.greet();
+  },
+  startCall() {
+    const c = this.cur; this.callOn = false; API.startCall(c.room, c.type);
+    if (API.live) RTC.begin(c.init);                                   // real WebRTC call
+    else { addTimer(() => { this.callOn = true; this.callStart = Date.now(); const s = $('#cstat2'); if (s) s.textContent = t('inCall'); }, 1900); if (c.type === 'video') this.openCamera(); }
+    addTimer(() => { const el = $('#ctime'); if (el && this.callOn) { const s = Math.floor((Date.now() - this.callStart) / 1000); el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); } }, 1000, true);
+  },
+  openCamera() {
+    const msg = $('#lvmsg'); if (!S.video.camera) { if (msg) msg.textContent = t('camera') + ' ✕'; return; }
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { if (msg) msg.textContent = t('camDenied'); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: S.video.quality === 'hd' ? 1280 : 640 } }, audio: false })
+      .then(s => { if (!this.cur || this.cur.ended) { s.getTracks().forEach(x => x.stop()); return; } this.stream = s; const v = $('#lv'); if (v) { v.srcObject = s; v.hidden = false; if (msg) msg.hidden = true; } })
+      .catch(() => { const m = $('#lvmsg'); if (m) m.textContent = t('camDenied'); });
+  },
+  stopMedia() { RTC.close(); if (this.stream) { this.stream.getTracks().forEach(x => x.stop()); this.stream = null; } this.callOn = false; },
+  finish() {
+    const c = this.cur; if (!c || c.ended) return; c.ended = true; this.stopMedia(); MockPeer.reset(); if (!c.fromHistory) API.leave();
+    const real = c.msgs.filter(m => m.from !== 'sys');
+    if (real.length) {
+      S.history.unshift({ id: c.id, partner: c.partner, type: c.type, last: Date.now(), msgs: real.map(m => ({ from: m.from, text: m.img ? '📷' : m.text, t: m.t })) });
+      S.history = S.history.slice(0, 50); save(); pushNotif('chat', 'done', 'done', null, true);
+    }
+  }
+};
+
+function showTyping(on) {
+  const ty = $('#typing'), st = $('#cstat');
+  if (ty) { ty.classList.toggle('hide', !on); const b = $('#msgs'); if (on && b) b.scrollTop = b.scrollHeight; }
+  if (st) $('span', st).textContent = on ? t('typing') : t('online');
+}
+/* ---- WebRTC voice/video (signaling goes through server.js) ---- */
+const RTC = {
+  pc: null, local: null, remote: null, ready: false, pending: [],
+  reset() { this.close(); this.pending = []; },
+  close() { if (this.pc) { try { this.pc.close(); } catch (e) {} this.pc = null; } if (this.local) { this.local.getTracks().forEach(x => x.stop()); this.local = null; } this.remote = null; this.ready = false; },
+  attachRemote() { const el = $('#rv') || $('#ra'); if (el && this.remote) { el.srcObject = this.remote; el.volume = S.audio.volume / 100; const p = el.play && el.play(); if (p && p.catch) p.catch(() => {}); } },
+  async begin(initiator) {
+    this.close(); const c = Chat.cur, video = c.type === 'video';
+    const pc = this.pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers });
+    pc.onicecandidate = e => { if (e.candidate) API.signal({ c: e.candidate }); };
+    pc.ontrack = e => { this.remote = e.streams[0]; this.attachRemote(); };
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState, el = $('#cstat2');
+      if (s === 'connected') { if (!Chat.callOn) { Chat.callOn = true; Chat.callStart = Date.now(); } if (el) el.textContent = t('inCall'); }
+      else if ((s === 'failed' || s === 'disconnected') && el) el.textContent = t('connecting');
+    };
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: S.audio.mic ? { echoCancellation: true, noiseSuppression: S.audio.noise } : false, video: video && S.video.camera ? { facingMode: 'user', width: { ideal: S.video.quality === 'hd' ? 1280 : 640 } } : false });
+      if (this.pc !== pc) { stream.getTracks().forEach(x => x.stop()); return; }
+      this.local = stream; stream.getTracks().forEach(tr => pc.addTrack(tr, stream));
+      if (!stream.getAudioTracks().length) pc.addTransceiver('audio', { direction: 'recvonly' });
+      if (video && !stream.getVideoTracks().length) pc.addTransceiver('video', { direction: 'recvonly' });
+      const lv = $('#lv'); if (lv && stream.getVideoTracks().length) { lv.srcObject = stream; lv.hidden = false; const m = $('#lvmsg'); if (m) m.hidden = true; }
+    } catch (e) {
+      if (this.pc !== pc) return;
+      pc.addTransceiver('audio', { direction: 'recvonly' }); if (video) pc.addTransceiver('video', { direction: 'recvonly' });
+      const m = $('#lvmsg'); if (m) m.textContent = t('camDenied');
+    }
+    this.ready = true; const q = this.pending; this.pending = []; for (const d of q) await this.handle(d);
+    if (initiator && this.pc === pc) { const o = await pc.createOffer(); await pc.setLocalDescription(o); API.signal({ sdp: pc.localDescription }); }
+  },
+  async handle(d) {
+    const pc = this.pc; if (!d) return; if (!this.ready || !pc) { this.pending.push(d); return; }
+    try {
+      if (d.sdp) { await pc.setRemoteDescription(d.sdp); if (d.sdp.type === 'offer') { const a = await pc.createAnswer(); await pc.setLocalDescription(a); API.signal({ sdp: pc.localDescription }); } }
+      else if (d.c) await pc.addIceCandidate(d.c);
+    } catch (e) { console.warn('webrtc', e); }
+  }
+};
+
+function appendMsg(m) {
+  const box = $('#msgs'); if (!box) return;
+  box.insertAdjacentHTML('beforeend', msgHTML(m)); box.scrollTop = box.scrollHeight;
+}
+function msgHTML(m) {
+  if (m.from === 'sys') return `<div class="sys">${esc(m.text)}</div>`;
+  const me = m.from === 'me';
+  const body = m.img ? `<img class="mimg ${S.privacy.blurImages && !me ? 'blur' : ''}" src="${m.img}" alt="" data-act="unblur">`
+    : m.sticker ? `<span class="stk">${m.text}</span>` : `<span dir="auto">${esc(m.text)}</span>`;
+  return `<div class="msg ${me ? 'me' : 'them'}"><div class="bub ${m.sticker ? 'nob' : ''}">${body}<time>${fmtTime(m.t)}${me && !m.sticker ? ic('check') : ''}</time></div></div>`;
+}
+function closePanel() { UI.panel = null; const p = $('#panel'); if (p) p.classList.add('hide'); }
+function showSafety() {
+  modal({ title: ic('shield') + ' ' + t('safetyT'), body: `<ul style="padding-inline-start:20px;color:var(--muted);margin:0">${t('safety').map(x => `<li style="margin-bottom:8px">${esc(x)}</li>`).join('')}</ul>`,
+    actions: [{ label: t('gotIt'), fn: () => { S.safetySeen = true; save(); } }] });
+}
+function doBlock() {
+  const c = Chat.cur; if (!c) return;
+  S.blocked.unshift({ id: uid(), pid: c.partner.pid || '', cc: c.partner.cc, av: c.partner.av, at: Date.now() }); save(); API.blockUser(c.partner);
+  Chat.finish(); toast(t('blockedToast'), 'ban'); refresh();
+}
+
+/* =====================================================================
+   L) PAGE HELPERS
+   ===================================================================== */
+const hdr = (title, right) => `<div class="hdr"><button class="iconbtn" data-act="back" aria-label="${t('back')}">${ic('chevL', 'flip')}</button><h2>${title}</h2>${right || '<span class="sp"></span>'}</div>`;
+const rowGo = (icon, label, to, val = '', extra = '') => `<button class="li" data-act="go" data-to="${to}" ${extra}><span class="ri">${ic(icon)}</span><span class="rl">${label}</span>${val ? `<span class="rv">${val}</span>` : ''}${ic('chevR', 'flip')}</button>`;
+const rowSw = (icon, label, path, on, type = 'bool') => `<label class="li"><span class="ri">${ic(icon)}</span><span class="rl">${label}</span><span class="switch"><input type="checkbox" data-change="set" data-path="${path}" data-type="${type}" ${on ? 'checked' : ''}><i></i></span></label>`;
+const sub = (title, body, right) => `<section class="page">${hdr(title, right)}${body}</section>`;
+
+/* =====================================================================
+   M) PAGES
+   ===================================================================== */
+/* --- Splash --- */
+PAGES.splash = { chrome: 'full',
+  render: () => `<section class="page force-dark center splash" data-act="skipSplash"><div class="world"></div>
+    <div class="logo-wrap">${logo(150)}</div><h1 class="brand">Try<span>Chat</span></h1>
+    <p class="tag">${t('tag')}</p><p class="tag2">${t('tag3')}</p><div class="loader"><i></i></div></section>`,
+  mount(v, p, r) { if (!r) addTimer(() => ACT.skipSplash(), CONFIG.splashMs); } };
+ACT.skipSplash = () => { if (route.name === 'splash') go(S.onboarded ? 'home' : 'welcome', {}, { replace: true }); };
+
+/* --- Welcome --- */
+PAGES.welcome = { chrome: 'full',
+  render: () => `<section class="page center welcome force-dark"><div class="world"></div><div class="inner">
+    <div class="logo-wrap">${logo(130)}</div><h1 class="brand">Try<span>Chat</span></h1>
+    <p class="tag">${t('tag')}</p><p class="tag2">${t('tag2')}</p>
+    <button class="btn btn-primary btn-lg shine" data-act="welcomeStart">${t('start')} ${ic('chevR', 'flip')}</button>
+    <div class="or">${t('or')}</div>
+    <button class="btn btn-ghost" data-act="guest">${ic('user')} ${t('guest')}</button>
+    <button class="chip" data-act="go" data-to="language" style="margin-top:10px">${ic('globe')} ${nativeName(S.lang)}</button>
+    <p class="note" data-livenote>${liveNote()}</p></div></section>` };
+function requireAdult(fn) {
+  if (S.adult) return fn();
+  modal({ title: ic('shield') + ' ' + t('ageT'), body: `<p class="mmsg">${t('ageM')}</p>`,
+    actions: [{ label: t('ageNo'), cls: 'btn-ghost', fn: () => { toast(t('ageNoToast'), 'alert'); } }, { label: t('ageYes'), fn: () => { S.adult = true; save(); API.connect(); fn(); } }] });
+}
+ACT.welcomeStart = () => requireAdult(() => go('language', { onboard: 1 }));
+ACT.guest = () => requireAdult(() => { S.onboarded = true; save(); stack = []; go('home', {}, { replace: true }); });
+
+/* --- Language --- */
+function langListHTML() {
+  const q = norm(UI.q.lang || '');
+  const rows = LANG_DEFS.filter(([c]) => !q || norm(nativeName(c) + ' ' + langName(c, S.lang) + ' ' + langName(c, 'en') + ' ' + c).includes(q)).map(([c, f]) => {
+    const nn = nativeName(c), loc2 = langName(c, S.lang);
+    return `<button class="li ${c === S.lang ? 'sel' : ''}" data-act="pickLang" data-v="${c}">${flag(f)}<span class="nm"><b dir="auto">${esc(nn)}</b>${loc2 !== nn ? `<small dir="auto">${esc(loc2)}</small>` : ''}</span><span class="radio"></span></button>`;
+  }).join('');
+  return rows || `<div class="empty">${ic('search')}<p>—</p></div>`;
+}
+PAGES.language = { chrome: 'full',
+  render(p) {
+    return `<section class="page">${p.onboard ? '' : hdr('', '')}
+    <div class="pick-h"><div class="gi">${ic('globe')}</div><h2>${t('chooseLang')}</h2><p>${S.lang === 'en' ? 'اختر اللغة' : 'Select Language'}</p></div>
+    <div class="search"><input class="input" data-input="langq" value="${esc(UI.q.lang)}" placeholder="${t('searchLang')}" autocomplete="off">${ic('search')}</div>
+    <div class="scroll-list" id="lst">${langListHTML()}</div>
+    <div class="sticky-bottom"><button class="btn btn-primary btn-lg" data-act="langNext" data-onboard="${p.onboard ? 1 : ''}">${p.onboard ? t('next') : t('done')} ${p.onboard ? ic('chevR', 'flip') : ''}</button></div></section>`;
+  },
+  mount(v, p, r) { if (!r) UI.q.lang = ''; const sel = $('.li.sel', v); if (sel) sel.scrollIntoView({ block: 'center' }); } };
+ACT.pickLang = d => setLang(d.v);
+ACT.langNext = d => d.onboard ? go('country', { onboard: 1 }) : back();
+
+/* --- Country (filter = partner's country | mine = my own country) --- */
+function countryListHTML(mode) {
+  const q = norm(UI.q.country || ''); const cur = mode === 'mine' ? S.myCountry : S.country;
+  let rows = '';
+  if (mode !== 'mine' && (!q || norm(t('randomCountries')).includes(q)))
+    rows += `<button class="li rand ${cur === 'ALL' ? 'sel' : ''}" data-act="pickCountry" data-v="ALL">${flag('ALL')}<span class="nm"><b>${t('randomCountries')}</b></span><span class="radio"></span></button>`;
+  rows += countriesSorted().filter(x => !q || norm(x.name + ' ' + countryName(x.cc, 'en') + ' ' + x.cc).includes(q))
+    .map(x => `<button class="li ${x.cc === cur ? 'sel' : ''}" data-act="pickCountry" data-v="${x.cc}">${flag(x.cc)}<span class="nm"><b dir="auto">${esc(x.name)}</b></span><span class="radio"></span></button>`).join('');
+  return rows || `<div class="empty">${ic('search')}<p>—</p></div>`;
+}
+PAGES.country = { chrome: 'full',
+  render(p) {
+    const mode = p.mode || 'filter';
+    return `<section class="page">${hdr('', '')}
+    <div class="pick-h"><div class="gi">${ic('pin')}</div><h2>${t('chooseCountry')}</h2><p>${S.lang === 'en' ? 'اختر الدولة' : 'Select Country'}</p></div>
+    <div class="search"><input class="input" data-input="countryq" data-mode="${mode}" value="${esc(UI.q.country)}" placeholder="${t('searchCountry')}" autocomplete="off">${ic('search')}</div>
+    <div class="scroll-list" id="lst">${countryListHTML(mode)}</div>
+    <div class="sticky-bottom"><button class="btn btn-primary btn-lg" data-act="countryNext" data-onboard="${p.onboard ? 1 : ''}">${p.onboard ? t('next') : t('done')} ${p.onboard ? ic('chevR', 'flip') : ''}</button></div></section>`;
+  },
+  mount(v, p, r) { if (!r) UI.q.country = ''; const sel = $('.li.sel', v); if (sel) sel.scrollIntoView({ block: 'center' }); } };
+ACT.pickCountry = d => {
+  const mode = route.params.mode || 'filter'; if (mode === 'mine') S.myCountry = d.v; else S.country = d.v; save();
+  const l = $('#lst'); if (l) l.innerHTML = countryListHTML(mode);
+};
+ACT.countryNext = d => { if (d.onboard) { S.onboarded = true; save(); stack = []; go('home', {}, { replace: true }); } else back(); };
+
+/* --- Home --- */
+PAGES.home = { chrome: 'tabs', nav: 'home',
+  render() {
+    const types = [['text', 'message', 'tText', 'tTextD'], ['image', 'image', 'tImg', 'tImgD'], ['voice', 'mic', 'tVoice', 'tVoiceD'], ['video', 'video', 'tVideo', 'tVideoD']];
+    return `<section class="page">
+    <div class="hdr"><div class="brand-mini">${logo(38)}<b>Try<span>Chat</span></b></div><div class="grow"></div>
+      <button class="iconbtn" data-act="go" data-to="notifications" aria-label="${t('notifications')}">${ic('bell')}<em class="badge" data-badge></em></button>
+      <button class="iconbtn" data-act="go" data-to="settings" aria-label="${t('settings')}">${ic('settings')}</button></div>
+    <div class="card hero"><button class="hero-av" data-act="go" data-to="profile" aria-label="${t('profile')}">${avatar(S.avatar, 66)}</button>
+      <div style="position:relative;z-index:1"><small>${t('hello')}</small><h3 dir="auto">${esc(nick())}</h3>
+      <div class="online-pill"><i class="dot"></i><b data-online>${fmtNum(online)}</b> ${t('onlineNow')}</div></div></div>
+    <h4 class="sec">${t('filters')}</h4>
+    <div class="chips">
+      <button class="chip" data-act="go" data-to="country" data-mode="filter">${flag(S.country)} ${esc(S.country === 'ALL' ? t('randomCountries') : countryName(S.country))}</button>
+      <button class="chip" data-act="gender">${ic('users')} ${genderLabel()} ${S.premium ? '' : `<span class="lock">${ic('crown')}</span>`}</button>
+      <button class="chip" data-act="go" data-to="language">${ic('globe')} ${esc(nativeName(S.lang))}</button></div>
+    <h4 class="sec">${t('chatType')}</h4>
+    <div class="types">${types.map(([k, i, a, b]) => `<button class="type-card ${S.chatType === k ? 'sel' : ''}" data-act="ctype" data-v="${k}"><span class="ti">${ic(i)}</span><b>${t(a)}</b><small>${t(b)}</small><span class="radio"></span></button>`).join('')}</div>
+    <div style="margin-top:22px"><button class="btn btn-primary btn-lg shine" data-act="startChat">${ic('send', 'flip')} ${t('startChat')}</button></div>
+    ${S.premium ? '' : `<button class="promo" data-act="go" data-to="premium"><span class="pi">${ic('crown')}</span><span class="grow"><b><span class="adtag">${t('adLabel')}</span>${t('premTitle')}</b><small>${t('removeAds')}</small></span>${ic('chevR', 'flip')}</button>`}
+    <p class="note" data-livenote>${liveNote()}</p></section>`;
+  } };
+ACT.ctype = d => { S.chatType = d.v; save(); refresh(); };
+ACT.startChat = () => requireAdult(() => go('matching'));
+ACT.gender = () => {
+  const o = [['any', 'genderAny'], ['male', 'male'], ['female', 'female']];
+  modal({ title: t('gender'), body: `<div class="opts">${o.map(([k, l]) => `<button class="opt ${S.gender === k ? 'sel' : ''}" data-act="setGender" data-v="${k}"><span class="radio"></span>${t(l)}${k !== 'any' && !S.premium ? `<span class="lockic">${ic('crown')}</span>` : ''}</button>`).join('')}</div>` });
+};
+ACT.setGender = d => {
+  closeModals();
+  if (d.v !== 'any' && !S.premium) return confirmBox({ title: ic('crown') + ' ' + t('premTitle'), msg: t('genderLocked'), ok: t('subscribe'), fn: () => go('premium') });
+  S.gender = d.v; save(); refresh();
+};
+
+/* --- Matching --- */
+const Match = {
+  h: null,
+  begin() {
+    const h = this.h = API.findMatch({ country: S.country, gender: S.gender, lang: S.lang, type: S.chatType });
+    h.promise.then(p => {
+      if (this.h !== h) return; this.h = null; const pg = $('.matching'); if (pg) { pg.classList.add('found'); $('#mtxt').textContent = t('found'); $('#msub').textContent = ''; }
+      sysNotify(t('nt_match'), t('nb_match', { c: p.partner.cc ? countryName(p.partner.cc) : '🌍' }));
+      Chat.start(p);                                                    // create the room now so early WebRTC signals are queued
+      addTimer(() => { pushNotif('match', 'match', 'match', { c: p.partner.cc ? countryName(p.partner.cc) : '🌍' }, true); go('chat', {}, { replace: true }); }, 1000);
+    }).catch(r => { if (r === 'lost') { this.h = null; toast(t('connLost'), 'alert'); back(); } });
+  },
+  cancel() { if (this.h) { this.h.cancel(); this.h = null; } }
+};
+PAGES.matching = { chrome: 'full',
+  render: () => `<section class="page force-dark center matching"><div class="world"></div>
+    <div class="mavatar"><span class="c" style="inset:10px"></span><span class="c" style="inset:10px"></span><span class="c" style="inset:10px"></span><span class="spin"></span><span class="me">${avatar(S.avatar, 74)}</span></div>
+    <h2 id="mtxt">${t('searching')}</h2><p id="msub">${t('mayTake')}</p>
+    <div class="mchips"><span>${flag(S.country)} ${esc(S.country === 'ALL' ? t('randomCountries') : countryName(S.country))}</span><span>${ic('globe')} ${esc(nativeName(S.lang))}</span></div>
+    <button class="btn btn-ghost" style="max-width:300px" data-act="cancelMatch">${ic('x')} ${t('cancelSearch')}</button>
+    ${API.live ? '' : `<p class="note">${t('simNote')}</p>`}</section>`,
+  mount(v, p, r) { if (!r) Match.begin(); }, leave() { Match.cancel(); } };
+ACT.cancelMatch = () => { Match.cancel(); back(); };
+
+/* --- Chat room --- */
+PAGES.chat = { chrome: 'full',
+  render(p) {
+    let c = Chat.cur;
+    if (p.hid) { const h = S.history.find(x => x.id === p.hid); if (h && (!c || c.id !== h.id)) c = Chat.cur = { ...h, msgs: h.msgs.map(m => ({ ...m })), ended: true, fromHistory: true }; }
+    if (!c) return PAGES.home.render();
+    const typ = c.type, ended = c.ended;
+    const status = c.fromHistory ? `<small class="off"><i class="dot"></i><span>${rel(c.last)}</span></small>` : ended ? `<small class="off"><i class="dot"></i><span>${t('chatEnded')}</span></small>`
+      : `<small id="cstat"><i class="dot"></i><span>${t('online')}</span>${c.partner.cc ? ` · ${flag(c.partner.cc)} ${esc(countryName(c.partner.cc))}` : ''}</small>`;
+    const callUI = (!ended && (typ === 'voice' || typ === 'video')) ? `<div class="call ${typ}">${typ === 'video' ? '<video id="rv" class="remote" autoplay playsinline></video>' : '<audio id="ra" autoplay></audio>'}
+      <div class="pulse">${avatar(c.partner.av, typ === 'video' ? 84 : 96)}</div>
+      <div class="ctime" id="ctime">00:00</div><div class="hint" id="cstat2">${t('connecting')}</div>
+      <div class="ctl"><button data-act="callMute" aria-label="${t('mute')}">${ic('mic')}</button><button data-act="callSpk" aria-label="${t('speaker')}">${ic('volume')}</button><button class="red" data-act="end" aria-label="${t('endCall')}">${ic('phone')}</button></div>
+      ${typ === 'video' ? `<div class="local"><video id="lv" autoplay muted playsinline hidden class="${S.video.mirror ? 'mir' : ''}"></video><span id="lvmsg">${t('mayTake')}</span></div>${API.live ? '' : `<div class="hint">${t('demoRemote')}</div>`}` : ''}</div>` : '';
+    const canImg = Chat.canImg();
+    return `<section class="page chat">
+    <div class="chat-hdr"><button class="iconbtn" data-act="chatBack" aria-label="${t('back')}">${ic('chevL', 'flip')}</button>
+      <div class="who">${avatar(c.partner.av, 44)}<div><b>${t('anonymous')}</b>${status}</div></div>
+      ${(!ended) ? `<button class="iconbtn" data-act="skip" aria-label="${t('skip')}" title="${t('skip')}">${ic('skip', 'flip')}</button>` : ''}</div>
+    ${callUI}
+    <div class="msgs" id="msgs">${c.fromHistory ? '' : `<div class="sys">${t('today')} · ${simNote()}</div>`}${c.msgs.map(msgHTML).join('')}</div>
+    <div class="typing hide" id="typing"><i></i><i></i><i></i></div>
+    <div class="panel hide" id="panel"></div>
+    ${ended ? `<div class="endbar"><p>${t('chatEnded')}</p><button class="btn btn-primary" data-act="newChat">${ic('send', 'flip')} ${t('newChat')}</button><button class="btn btn-ghost" data-act="chatHome">${ic('home')} ${t('home')}</button></div>` : `
+    <div class="composer">
+      <button class="cbtn ${canImg ? '' : 'dis'}" data-act="photo" aria-label="${t('photo')}">${ic('image')}</button>
+      <button class="cbtn" data-act="panel" data-v="stk" aria-label="${t('stickers')}">${ic('gift')}</button>
+      <input class="input" id="cinput" placeholder="${t('typeMsg')}" autocomplete="off" dir="auto" maxlength="500">
+      <button class="cbtn" data-act="panel" data-v="emo" aria-label="${t('emoji')}">${ic('smile')}</button>
+      <button class="cbtn send" data-act="sendTxt" aria-label="${t('send')}">${ic('send')}</button></div>
+    <div class="cacts"><button class="cact r" data-act="report">${ic('alert')}${t('report')}</button><button class="cact" data-act="block">${ic('ban')}${t('block')}</button><button class="cact" data-act="end">${ic('trash')}${t('end')}</button></div>`}
+    </section>`;
+  },
+  mount(v, p, r) {
+    const c = Chat.cur; const box = $('#msgs'); if (box) box.scrollTop = box.scrollHeight;
+    const inp = $('#cinput'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); Chat.send(inp.value); } });
+    if (!r && !c.fromHistory && !c.ended && !c.opened) { c.opened = true; Chat.onOpen(); }
+    if (r && RTC.remote) RTC.attachRemote();
+    if (r && Chat.stream) { const lv = $('#lv'); if (lv) { lv.srcObject = Chat.stream; lv.hidden = false; const m = $('#lvmsg'); if (m) m.hidden = true; } }
+  },
+  leave() { Chat.stopMedia(); MockPeer.reset(); const c = Chat.cur; if (c && (c.ended || c.fromHistory)) Chat.cur = null; } };
+
+ACT.sendTxt = () => Chat.send(($('#cinput') || {}).value);
+ACT.panel = d => {
+  const p = $('#panel'); if (!p) return;
+  if (UI.panel === d.v) return closePanel();
+  UI.panel = d.v; p.classList.remove('hide'); p.classList.toggle('stk-p', d.v === 'stk');
+  p.innerHTML = (d.v === 'emo' ? EMOJIS : STICKERS).map(e => `<button data-act="${d.v === 'emo' ? 'pickEmoji' : 'sendStk'}" data-v="${e}">${e}</button>`).join('');
+};
+ACT.pickEmoji = d => { const i = $('#cinput'); if (!i) return; const s = i.selectionStart ?? i.value.length, e = i.selectionEnd ?? s; i.value = i.value.slice(0, s) + d.v + i.value.slice(e); i.focus(); i.setSelectionRange(s + d.v.length, s + d.v.length); };
+ACT.sendStk = d => Chat.sticker(d.v);
+ACT.photo = () => { if (!Chat.canImg()) return toast(t('photosOff'), 'image'); $('#fileIn').click(); };
+ACT.unblur = (d, el) => el.classList.remove('blur');
+ACT.callMute = (d, el) => { el.classList.toggle('on'); if (RTC.local) RTC.local.getAudioTracks().forEach(x => x.enabled = !el.classList.contains('on')); el.innerHTML = ic(el.classList.contains('on') ? 'micoff' : 'mic'); };
+ACT.callSpk = (d, el) => el.classList.toggle('on');
+ACT.chatBack = () => { const c = Chat.cur; if (!c || c.ended || c.fromHistory) return back(); confirmBox({ title: t('endT'), msg: t('endM'), danger: true, fn: () => { Chat.finish(); back(); } }); };
+ACT.end = () => confirmBox({ title: t('endT'), msg: t('endM'), danger: true, ok: t('end'), fn: () => { Chat.finish(); refresh(); } });
+ACT.skip = () => confirmBox({ title: t('skipT'), msg: t('skipM'), fn: () => { Chat.finish(); go('matching', {}, { replace: true }); } });
+ACT.newChat = () => { Chat.cur = null; go('matching', {}, { replace: true }); };
+ACT.chatHome = () => { stack = []; go('home', {}, { replace: true }); };
+ACT.block = () => confirmBox({ title: t('blockT'), msg: t('blockM'), danger: true, ok: t('block'), fn: () => { doBlock(); } });
+ACT.report = () => {
+  UI.reason = null;
+  const ov = modal({ title: t('reportT'), body: `<p class="mmsg">${t('reportWhy')}</p><p class="note" style="margin:0 0 10px">${t('reportNote')}</p><div class="opts">${[1, 2, 3, 4, 5, 6].map(i => `<button class="opt" data-act="pickReason" data-v="${i}"><span class="radio"></span>${t('r' + i)}</button>`).join('')}</div>
+      <textarea class="input" id="rdet" rows="2" style="height:auto;padding:12px 16px;margin-top:12px;resize:none" placeholder="${t('details')}"></textarea>
+      <label class="li" style="padding:12px 4px"><span class="rl">${t('alsoBlock')}</span><span class="switch"><input type="checkbox" id="rblk" checked><i></i></span></label>`,
+    actions: [{ label: t('cancel'), cls: 'btn-ghost' }, { label: t('submit'), cls: 'btn-danger', fn: o => {
+      if (!UI.reason) { toast(t('reportWhy'), 'alert'); return false; }
+      API.report({ room: Chat.cur && Chat.cur.room, reason: UI.reason, details: $('#rdet', o).value });
+      toast(t('reportedToast'), 'check'); if ($('#rblk', o).checked) setTimeout(doBlock, 50);
+    } }] });
+};
+ACT.pickReason = (d, el) => { UI.reason = d.v; $$('.opt', el.parentNode).forEach(o => o.classList.toggle('sel', o === el)); };
+
+/* --- Chat history --- */
+function histListHTML() {
+  const q = norm(UI.q.hist || '');
+  const rows = S.history.filter(h => { if (!q) return true; const last = h.msgs.length ? h.msgs[h.msgs.length - 1].text : ''; return norm(t('anonymous') + ' ' + countryName(h.partner.cc) + ' ' + last).includes(q); }).map(h => {
+    const last = h.msgs.length ? h.msgs[h.msgs.length - 1].text : t('noMsgs');
+    return `<div class="li" style="padding:0"><button class="li" style="border:0;flex:1;min-width:0" data-act="openHist" data-id="${h.id}">${avatar(h.partner.av, 48)}<span class="rl"><span dir="auto">${t('anonymous')}</span> ${flag(h.partner.cc)}<small dir="auto">${esc(last)}</small></span><span class="rv" style="font-size:12px;white-space:nowrap">${rel(h.last)}</span></button>
+      <button class="iconbtn" style="border:0;background:none;color:var(--danger);margin-inline-end:8px" data-act="delHist" data-id="${h.id}" aria-label="${t('delete')}">${ic('trash')}</button></div>`;
+  }).join('');
+  return rows ? `<div class="card list">${rows}</div>` : `<div class="empty">${ic('message')}<p>${t('noChats')}</p></div>`;
+}
+PAGES.history = { chrome: 'tabs', nav: 'history',
+  render: () => `<section class="page"><div class="hdr"><span class="sp"></span><h2>${t('chats')}</h2>${S.history.length ? `<button class="iconbtn" data-act="clearHist" aria-label="${t('clearAll')}" title="${t('clearAll')}">${ic('trash')}</button>` : '<span class="sp"></span>'}</div>
+    <div class="search"><input class="input" data-input="histq" value="${esc(UI.q.hist)}" placeholder="${t('searchChats')}" autocomplete="off">${ic('search')}</div><div id="lst">${histListHTML()}</div></section>`,
+  mount(v, p, r) { if (!r) UI.q.hist = ''; } };
+ACT.openHist = d => go('chat', { hid: d.id });
+ACT.delHist = d => confirmBox({ title: t('delChatT'), msg: t('delChatM'), danger: true, ok: t('delete'), fn: () => { S.history = S.history.filter(h => h.id !== d.id); save(); toast(t('deleted'), 'trash'); refresh(); } });
+ACT.clearHist = () => confirmBox({ title: t('clearAllT'), msg: t('delChatM'), danger: true, ok: t('delete'), fn: () => { S.history = []; save(); toast(t('deleted'), 'trash'); refresh(); } });
+
+/* --- Profile --- */
+PAGES.profile = { chrome: 'tabs', nav: 'profile',
+  render() {
+    return `<section class="page"><div class="hdr"><span class="sp"></span><h2>${t('profile')}</h2><button class="iconbtn" data-act="go" data-to="settings" aria-label="${t('settings')}">${ic('settings')}</button></div>
+    <div class="prof-top"><button class="prof-av" data-act="avatarPick" aria-label="${t('changeAvatar')}">${avatar(S.avatar, 104)}<span class="ed">${ic('edit')}</span></button>
+      <h2><span dir="auto">${esc(nick())}</span><button class="iconbtn" style="width:34px;height:34px;border-radius:10px" data-act="editNick" aria-label="${t('editNick')}">${ic('edit')}</button></h2>
+      <span class="plan-pill ${S.premium ? 'gold' : ''}">${ic(S.premium ? 'crown' : 'user')} ${S.premium ? t('premUser') : t('freeUser')}</span>
+      <p class="note" style="margin-top:4px">${t('anonNote')}</p></div>
+    <div class="stats"><div class="card stat"><b>${fmtNum(S.history.length)}</b><small>${t('chatsCount')}</small></div><div class="card stat"><b>${fmtNum(S.blocked.length)}</b><small>${t('blockedUsers')}</small></div><div class="card stat"><b>${fmtNum(unread())}</b><small>${t('notifications')}</small></div></div>
+    <div class="card list set-group">
+      <button class="li" data-act="editNick"><span class="ri">${ic('user')}</span><span class="rl">${t('nickname')}</span><span class="rv" dir="auto">${esc(nick())}</span>${ic('chevR', 'flip')}</button>
+      ${rowGo('pin', t('myCountry'), 'country', `${flag(S.myCountry)} ${esc(countryName(S.myCountry))}`, 'data-mode="mine"')}
+      ${rowGo('globe', t('language'), 'language', esc(nativeName(S.lang)))}
+      <button class="li" data-act="myGender"><span class="ri">${ic('users')}</span><span class="rl">${t('myGender')}</span><span class="rv">${{ none: t('genderNone'), male: t('male'), female: t('female') }[S.myGender]}</span>${ic('chevR', 'flip')}</button>
+      <div class="li"><span class="ri">${ic('star')}</span><span class="rl">${t('joined')}</span><span class="rv">${fmtDate(S.joined)}</span></div></div>
+    <div class="card list set-group">${rowGo('shield', t('privacySettings'), 'privacy')}${rowGo('crown', t('premTitle'), 'premium')}</div></section>`;
+  } };
+ACT.myGender = () => modal({ title: t('myGender'), body: `<div class="opts">${[['none', 'genderNone'], ['male', 'male'], ['female', 'female']].map(([k, l]) => `<button class="opt ${S.myGender === k ? 'sel' : ''}" data-act="setMyGender" data-v="${k}"><span class="radio"></span>${t(l)}</button>`).join('')}</div><p class="note">${t('myGenderNote')}</p>` });
+ACT.setMyGender = d => { S.myGender = d.v; save(); closeModals(); refresh(); };
+ACT.avatarPick = () => modal({ title: t('changeAvatar'), body: `<div class="avgrid">${AVATARS.map((a, i) => `<button class="${i === S.avatar ? 'sel' : ''}" data-act="setAvatar" data-v="${i}">${avatar(i, 58)}</button>`).join('')}</div>` });
+ACT.setAvatar = d => { S.avatar = +d.v; save(); closeModals(); refresh(); };
+ACT.editNick = () => modal({ title: t('editNick'), body: `<input class="input" id="nickIn" maxlength="20" dir="auto" value="${esc(S.nick)}" placeholder="${t('nickPh')}">`,
+  actions: [{ label: t('cancel'), cls: 'btn-ghost' }, { label: t('save'), fn: o => { S.nick = $('#nickIn', o).value.trim().slice(0, 20); save(); API.updateProfile({ nick: S.nick }); toast(t('nickSaved')); refresh(); } }] });
+
+/* --- Notifications --- */
+PAGES.notifications = { chrome: 'sub', nav: 'notifications',
+  render() {
+    const tabs = [['all', 'nAll'], ['match', 'nMatch'], ['chat', 'nChat'], ['sys', 'nSys'], ['sub', 'nSub']];
+    const list = S.notifs.filter(n => UI.nf === 'all' || n.type === UI.nf);
+    return sub(t('notifications'), `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${UI.nf === k ? 'on' : ''}" data-act="nTab" data-v="${k}">${t(l)}</button>`).join('')}</div>
+      ${list.length ? `<div class="card list">${list.map(n => `<div class="nitem ${n.read ? '' : 'unread'}" data-act="nRead" data-id="${n.id}"><span class="ni" style="background:${NTYPE[n.type][1]}">${ic(NTYPE[n.type][0])}</span><div style="flex:1"><b>${esc(t('nt_' + n.tk))}</b><p>${esc(t('nb_' + n.bk, n.vars))}</p><small>${rel(n.ts)}</small></div></div>`).join('')}</div>` : `<div class="empty">${ic('bell')}<p>${t('noNotifs')}</p></div>`}`,
+      `<button class="iconbtn" data-act="nAll" aria-label="${t('markAll')}" title="${t('markAll')}">${ic('check')}</button>`);
+  } };
+ACT.nTab = d => { UI.nf = d.v; refresh(); };
+ACT.nRead = d => { const n = S.notifs.find(x => x.id === d.id); if (n) { n.read = true; save(); refresh(); } };
+ACT.nAll = () => { S.notifs.forEach(n => n.read = true); save(); toast(t('markAll')); refresh(); };
+
+/* --- Settings --- */
+PAGES.settings = { chrome: 'tabs', nav: 'settings',
+  render: () => `<section class="page"><div class="hdr"><span class="sp"></span><h2>${t('settings')}</h2><span class="sp"></span></div>
+    <div class="card list set-group">${rowGo('globe', t('appLang'), 'language', `${esc(nativeName(S.lang))}`)}
+      ${rowGo('pin', t('country'), 'country', `${flag(S.country)} ${esc(S.country === 'ALL' ? t('randomCountries') : countryName(S.country))}`, 'data-mode="filter"')}
+      ${rowSw('moon', t('darkMode'), 'theme', S.theme === 'dark', 'theme')}</div>
+    <div class="card list set-group">${rowSw('bell', t('notif'), 'notif.on', S.notif.on)}${rowSw('volume', t('sound'), 'notif.sound', S.notif.sound)}${'Notification' in window ? rowSw('bell', t('browserNotif'), 'notif.browser', S.notif.browser) : ''}${installEvt ? `<button class="li" data-act="installApp"><span class="ri">${ic('zap')}</span><span class="rl">${t('installApp')}</span></button>` : ''}${rowGo('bell', t('notifications'), 'notifications')}</div>
+    <div class="card list set-group">${rowGo('shield', t('privacy'), 'privacy')}${rowGo('mic', t('audio'), 'audio')}${rowGo('video', t('video'), 'video')}${rowGo('ban', t('blockedUsers'), 'blocked', fmtNum(S.blocked.length))}${rowGo('crown', t('premTitle'), 'premium')}</div>
+    <div class="card list set-group">${rowGo('help', t('help'), 'help')}${rowGo('file', t('terms'), 'terms')}${rowGo('lock', t('policy'), 'policy')}${rowGo('info', t('about'), 'about')}</div>
+    <div class="card list set-group"><button class="li danger" data-act="logout"><span class="ri">${ic('logout')}</span><span class="rl">${t('logout')}</span></button></div></section>` };
+ACT.logout = () => confirmBox({ title: t('logout'), msg: t('logoutM'), danger: true, ok: t('logout'), fn: () => {
+  try { localStorage.removeItem(CONFIG.storageKey); } catch (e) {}
+  const lang = S.lang; S = loadState(); S.lang = lang; Chat.cur = null; stack = []; applyLang(); applyTheme(); seedDemo(); go('splash', {}, { replace: true }); } });
+
+PAGES.privacy = { chrome: 'sub', nav: 'settings',
+  render: () => sub(t('privacy'), `<div class="card list set-group">${rowSw('pin', t('showCountry'), 'privacy.showCountry', S.privacy.showCountry)}${rowSw('eye', t('showOnline'), 'privacy.showOnline', S.privacy.showOnline)}${rowSw('image', t('allowImages'), 'privacy.allowImages', S.privacy.allowImages)}${rowSw('eye', t('blurImages'), 'privacy.blurImages', S.privacy.blurImages)}</div>
+    <div class="card list set-group">${rowGo('ban', t('blockedUsers'), 'blocked', fmtNum(S.blocked.length))}</div>
+    <div class="warn">${ic('alert')}<div><b>${t('safetyT')}</b><ul style="margin:6px 0 0;padding-inline-start:18px">${t('safety').map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>`) };
+PAGES.audio = { chrome: 'sub', nav: 'settings',
+  render: () => sub(t('audio'), `<div class="card list set-group">${rowSw('mic', t('mic'), 'audio.mic', S.audio.mic)}
+    <div class="li"><span class="ri">${ic('volume')}</span><span class="rl">${t('volume')}</span><input type="range" min="0" max="100" value="${S.audio.volume}" data-change="set" data-path="audio.volume" data-type="num"></div>
+    ${rowSw('zap', t('noise'), 'audio.noise', S.audio.noise)}</div>`) };
+PAGES.video = { chrome: 'sub', nav: 'settings',
+  render: () => sub(t('video'), `<div class="card list set-group">${rowSw('camera', t('camera'), 'video.camera', S.video.camera)}
+    <div class="li"><span class="ri">${ic('video')}</span><span class="rl">${t('quality')}</span><select class="input" data-change="set" data-path="video.quality" data-type="str">${[['sd', 'qSd'], ['hd', 'qHd'], ['auto', 'qAuto']].map(([k, l]) => `<option value="${k}" ${S.video.quality === k ? 'selected' : ''}>${t(l)}</option>`).join('')}</select></div>
+    ${rowSw('user', t('mirror'), 'video.mirror', S.video.mirror)}</div>`) };
+PAGES.blocked = { chrome: 'sub', nav: 'settings',
+  render: () => sub(t('blockedUsers'), S.blocked.length ? `<div class="card list">${S.blocked.map(b => `<div class="li">${avatar(b.av, 44)}<span class="rl"><span dir="auto">${t('anonymous')}</span> ${flag(b.cc)}<small>${t('blockedOn')}: ${rel(b.at)}</small></span><button class="btn btn-ghost btn-sm" data-act="unblock" data-id="${b.id}">${t('unblock')}</button></div>`).join('')}</div>` : `<div class="empty">${ic('ban')}<p>${t('noBlocked')}</p></div>`) };
+ACT.unblock = d => { const b0 = S.blocked.find(b => b.id === d.id); if (b0) API.unblock(b0.pid); S.blocked = S.blocked.filter(b => b.id !== d.id); save(); toast(t('unblocked'), 'check'); refresh(); };
+
+PAGES.help = { chrome: 'sub', nav: 'settings',
+  render: () => sub(t('help'), `<h4 class="sec" style="margin-top:4px">${t('faqT')}</h4><div class="card faq list">${t('faq').map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+    <div class="warn">${ic('alert')}<div><b>${t('safetyT')}</b><ul style="margin:6px 0 0;padding-inline-start:18px">${t('safety').map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
+    <div style="margin-top:18px"><a class="btn btn-primary" style="text-decoration:none" href="mailto:${CONFIG.supportEmail}">${ic('mail')} ${t('contact')}</a></div>`) };
+PAGES.terms = { chrome: 'sub', nav: 'settings', render: () => sub(t('terms'), `<div class="card doc"><ul>${t('terms_l').map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="warn">${ic('alert')}<div>${t('legalNote')}</div></div>`) };
+PAGES.policy = { chrome: 'sub', nav: 'settings', render: () => sub(t('policy'), `<div class="card doc"><ul>${t('policy_l').map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="warn">${ic('alert')}<div>${t('legalNote')}</div></div>`) };
+PAGES.about = { chrome: 'sub', nav: 'settings',
+  render: () => sub(t('about'), `<div class="about-top"><div class="logo-wrap" style="display:inline-block">${logo(110)}</div><h1 class="brand">Try<span>Chat</span></h1><p style="color:var(--muted)">${t('tag')} · ${t('version')} ${CONFIG.version}</p><p data-srv style="font-weight:800;margin-top:6px">${API.live ? '● ' + t('srvOn') : '○ ' + t('srvOff')}</p></div>
+    <div class="card doc"><p>${t('aboutText')}</p></div>
+    <div class="warn">${ic('alert')}<div>${t('backendWarn')}</div></div>
+    <h4 class="sec">${t('roadmapT')}</h4><div class="card doc"><ul dir="auto">${t('roadmap').map(x => `<li dir="ltr" style="text-align:start">${esc(x)}</li>`).join('')}</ul></div>
+    <div class="socials"><button data-act="link" data-v="telegram" aria-label="Telegram">${ic('send')}</button><button data-act="link" data-v="youtube" aria-label="YouTube">${ic('youtube')}</button><button data-act="link" data-v="website" aria-label="Website">${ic('globe')}</button></div>
+    <div class="card list set-group" style="margin-top:18px">${rowGo('file', t('terms'), 'terms')}${rowGo('lock', t('policy'), 'policy')}</div>`) };
+ACT.link = d => { const u = CONFIG.links[d.v]; if (/^https?:\/\//.test(u)) window.open(u, '_blank', 'noopener'); else toast('CONFIG.links.' + d.v, 'info'); };
+
+/* --- Premium --- */
+const CROWN = '<svg viewBox="0 0 64 64"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><path d="M6 20l12 12 14-20 14 20 12-12-5 30H11z" fill="url(#gc)" stroke="#b45309" stroke-width="1.5" stroke-linejoin="round"/><circle cx="6" cy="19" r="3.5" fill="#fde68a"/><circle cx="32" cy="10" r="3.5" fill="#fde68a"/><circle cx="58" cy="19" r="3.5" fill="#fde68a"/><rect x="11" y="52" width="42" height="5" rx="2" fill="#f59e0b"/><text x="32" y="46" text-anchor="middle" font-size="9" font-weight="800" fill="#7c2d12" font-family="sans-serif">VIP</text></svg>';
+PAGES.premium = { chrome: 'sub', nav: 'premium',
+  render() {
+    const P = CONFIG.plans, pl = UI.plan;
+    return `<section class="page force-dark prem"><div class="hdr" style="width:100%">${`<button class="iconbtn" data-act="back" aria-label="${t('back')}">${ic('chevL', 'flip')}</button>`}<span class="grow"></span></div>
+    <div class="crown">${CROWN}</div><h1>${t('premTitle')}</h1><p class="gold-t">${t('premSub')}</p>
+    <ul class="pfeat">${['pf1', 'pf2', 'pf3', 'pf4', 'pf5', 'pf6'].map(k => `<li><i>${ic('check')}</i>${t(k)}</li>`).join('')}</ul>
+    ${S.premium ? `<div class="card" style="padding:16px;width:100%;max-width:420px;margin-bottom:14px"><span class="plan-pill gold">${ic('crown')} ${t('currentPlan')}: ${t(S.premium.plan)}</span></div>
+      <button class="btn btn-ghost" style="max-width:420px" data-act="cancelSub">${t('cancelSub')}</button>` : `
+    <div class="plans"><button class="plan ${pl === 'monthly' ? 'sel' : ''}" data-act="plan" data-v="monthly"><b>${t('monthly')}</b><div class="pr">${fmtPrice(P.monthly)}</div><small>${t('perMonth')}</small></button>
+      <button class="plan ${pl === 'yearly' ? 'sel' : ''}" data-act="plan" data-v="yearly"><span class="sv">${t('savePct')}</span><b>${t('yearly')}</b><div class="pr">${fmtPrice(P.yearly)}</div><small>${t('perYear')}</small></button></div>
+    <button class="btn btn-gold btn-lg shine" style="max-width:420px" data-act="subscribe">${ic('crown')} ${t('subscribe')}</button>`}
+    <button class="linkbtn" data-act="compare">${t('plansCompare')}</button><p class="note">${t('premDemo')}</p></section>`;
+  } };
+ACT.plan = d => { UI.plan = d.v; refresh(); };
+ACT.subscribe = () => { const P = CONFIG.plans[UI.plan]; confirmBox({ title: t('subConfirmT'), msg: `${t(UI.plan)} · ${fmtPrice(P)}${t(UI.plan === 'monthly' ? 'perMonth' : 'perYear')}<br><small>${t('premDemo')}</small>`, ok: t('subscribe'),
+  fn: async () => { await API.subscribe(UI.plan); if (API.live) return; S.premium = { plan: UI.plan, since: Date.now() }; save(); pushNotif('sub', 'subdone', 'subdone', null, true); toast(t('subDone'), 'crown'); refresh(); } }); };
+ACT.cancelSub = () => confirmBox({ title: t('cancelSub'), danger: true, fn: () => { if (API.live) return API.cancelSub(); S.premium = null; S.gender = 'any'; save(); toast(t('subCancelled'), 'x'); refresh(); } });
+ACT.compare = () => {
+  const rows = [['basicChat', 1, 1], ['pf1', 0, 1], ['pf2', 0, 1], ['pf3', 0, 1], ['pf4', 0, 1], ['pf5', 0, 1]];
+  modal({ title: t('plansCompare'), body: `<table class="cmp"><tr><th></th><th>${t('free')}</th><th>${ic('crown')}</th></tr>${rows.map(([k, a, b]) => `<tr><td>${t(k)}</td><td class="${a ? 'y' : 'n'}">${a ? ic('check') : '—'}</td><td class="y">${ic('check')}</td></tr>`).join('')}</table>`, actions: [{ label: t('close'), cls: 'btn-ghost' }] });
+};
+
+/* =====================================================================
+   N) GLOBAL EVENTS  (delegated)
+   ===================================================================== */
+ACT.go = d => { const { to, root, ...p } = Object.assign({}, d); if (root) { stack = []; go(to, p, { replace: true }); } else go(to, p); };
+ACT.back = () => back();
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const f = ACT[el.dataset.act]; if (f) f(el.dataset, el, e); });
+CHG.set = el => {
+  const d = el.dataset; let v = el.type === 'checkbox' ? el.checked : d.type === 'num' ? +el.value : el.value;
+  if (d.type === 'theme') { S.theme = v ? 'dark' : 'light'; save(); applyTheme(); return; }
+  setPath(d.path, v);
+  if (d.path === 'notif.browser' && v) Notification.requestPermission().then(p => { if (p !== 'granted') { el.checked = false; setPath('notif.browser', false); toast(t('notifDenied'), 'alert'); } });
+};
+document.addEventListener('change', e => { const el = e.target.closest('[data-change]'); if (el && CHG[el.dataset.change]) CHG[el.dataset.change](el); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'cinput') API.typing();
+  const el = e.target.closest('[data-input]'); if (!el) return; const l = $('#lst');
+  if (el.dataset.input === 'langq') { UI.q.lang = el.value; l.innerHTML = langListHTML(); }
+  if (el.dataset.input === 'countryq') { UI.q.country = el.value; l.innerHTML = countryListHTML(el.dataset.mode); }
+  if (el.dataset.input === 'histq') { UI.q.hist = el.value; l.innerHTML = histListHTML(); }
+});
+$('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && /^image\//.test(f.type)) Chat.sendImage(f); });
+
+/* =====================================================================
+   O) INIT
+   ===================================================================== */
+function init() {
+  applyLang(); applyTheme(); seedDemo();
+  API.onMessage(m => Chat.receive(m));
+  API.signInAnonymously(); API.connect();
+  go('splash');
+  // simulated background notifications (only outside chat / matching)
+  setInterval(() => { if (serverURL()) return; if (['home', 'history', 'profile', 'settings', 'notifications'].includes(route.name)) { const k = pick([['sys', 'sys', 'sys'], ['sub', 'sub', 'sub'], ['chat', 'chat', 'chat']]); if (k[0] === 'sub' && S.premium) return; pushNotif(...k); } }, 70000);
+}
+function beacon(msg, src) { try { if (/^https?:$/.test(location.protocol) && navigator.sendBeacon) navigator.sendBeacon('/api/log', JSON.stringify({ m: String(msg).slice(0, 300), s: String(src || '').slice(0, 120), ua: navigator.userAgent.slice(0, 80), v: CONFIG.version })); } catch (x) {} }
+window.addEventListener('error', e => { console.error('TryChat error:', e.message); beacon(e.message, (e.filename || '') + ':' + e.lineno); });
+window.addEventListener('unhandledrejection', e => beacon('promise: ' + (e.reason && e.reason.message || e.reason), ''));
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('/sw.js').catch(() => {});
+init();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>TryChat Admin</title>
+<style>body{font:14px system-ui,sans-serif;margin:0;background:#0f0a3d;color:#eee;padding:16px;max-width:900px;margin:auto}h2,h3{margin:12px 0 6px}
+.c{background:#1b1360;border:1px solid #3b2d99;border-radius:12px;padding:12px;margin:10px 0}button{background:#6d3df2;color:#fff;border:0;border-radius:8px;padding:6px 12px;margin:2px;cursor:pointer}
+button.g{background:#444}code{background:#0006;padding:1px 5px;border-radius:4px}.m{opacity:.8;font-size:12.5px}input{padding:6px;border-radius:6px;border:0}</style>
+<h2>TryChat Admin</h2><div id=app>Loading…</div>
+<script>
+let key=sessionStorage.k||prompt('Admin key')||'';sessionStorage.k=key;
+const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api=(p,b)=>fetch('/admin/api/'+p,{method:b?'POST':'GET',headers:{'x-admin-key':key,'content-type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>{if(r.status===401){sessionStorage.k='';document.getElementById('app').textContent='Wrong key – reload';throw 0}return r.json()});
+const act=async(p,b)=>{await api(p,b);load()};
+async function load(){const [s,r,b]=await Promise.all([api('stats'),api('reports'),api('bans')]);
+let h='<div class=c>Online <b>'+s.online+'</b> · waiting '+s.waiting+' · users '+s.users+' · active bans '+s.bans+' · premium '+s.premium+' · uptime '+s.uptime+'s <button class=g onclick=load()>Refresh</button></div><h3>Reports</h3>';
+h+=r.map(x=>'<div class=c><b>'+E(x.ts)+'</b> · reason <code>'+E(x.reason)+'</code><div class=m>reported <code>'+E(x.reported)+'</code> by <code>'+E(x.reporter)+'</code></div>'+(x.details?'<div>'+E(x.details)+'</div>':'')
++'<div class=m>'+(x.snapshot||[]).map(m=>'<div>'+(m.p===x.reported?'⚠ reported':'reporter')+': '+E(m.text)+'</div>').join('')+'</div>'
++'<button onclick="act(\'ban\',{pid:\''+E(x.reported)+'\',hours:24,reason:\'admin: report\'})">Ban 24h</button><button onclick="act(\'ban\',{pid:\''+E(x.reported)+'\',hours:168,reason:\'admin: report\'})">Ban 7d</button><button onclick="act(\'ban\',{pid:\''+E(x.reported)+'\',hours:87600,reason:\'admin: permanent\'})">Ban permanent</button></div>').join('')||'<div class=m>No reports</div>';
+h+='<h3>Active bans</h3>'+b.map(x=>'<div class=c><code>'+E(x.id)+'</code> until '+new Date(x.until).toLocaleString()+' · '+E(x.reason)+' <button class=g onclick="act(\'unban\',{id:\''+E(x.id)+'\'})">Unban</button></div>').join('')||'<div class=m>None</div>';
+h+='<h3>Grant Premium</h3><div class=c><input id=pp placeholder="pid"> <input id=pd type=number value=30 style="width:70px"> days <button onclick="act(\'premium\',{pid:pp.value,days:+pd.value})">Grant</button></div>';
+document.getElementById('app').innerHTML=h}
+load().catch(()=>{});
+</script>

@@ -1,0 +1,1 @@
+{ "name": "trychat-cloudflare", "private": true, "type": "module", "version": "1.0.0", "scripts": { "deploy": "wrangler deploy", "test": "node test-hub.mjs" }, "devDependencies": { "wrangler": "^4" } }

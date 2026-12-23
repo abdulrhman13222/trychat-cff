@@ -1,0 +1,39 @@
+import { HubCore } from './hub.js';
+
+export class Hub {
+  constructor(ctx, env) {
+    this.ctx = ctx; this.core = new HubCore(env, ctx.storage);
+    ctx.blockConcurrencyWhile(() => this.core.load());
+  }
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === '/ws') {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      const pair = new WebSocketPair(), [client, server] = Object.values(pair);
+      server.accept();
+      const ip = request.headers.get('cf-connecting-ip') || '?';
+      if (!this.core.attach(server, ip)) return new Response('busy', { status: 429 });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (url.pathname.startsWith('/admin/api/')) {
+      let body = null; if (request.method === 'POST') { try { body = await request.json(); } catch (e) {} }
+      const [code, obj] = await this.core.admin(url.pathname.slice(11), request.method, body, request.headers.get('x-admin-key') || '');
+      return Response.json(obj, { status: code });
+    }
+    if (url.pathname === '/health') return Response.json({ ok: true, online: this.core.clients.size, waiting: this.core.waiting.length });
+    return new Response('not found', { status: 404 });
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/ws' || url.pathname.startsWith('/admin/api/') || url.pathname === '/health') {
+      const o = request.headers.get('Origin');
+      if (url.pathname === '/ws' && env.ALLOWED_ORIGINS && o && !env.ALLOWED_ORIGINS.split(',').map(s => s.trim()).includes(o)) return new Response('forbidden', { status: 403 });
+      return env.HUB.get(env.HUB.idFromName('main')).fetch(request);
+    }
+    if (url.pathname === '/api/log') return new Response('{"ok":1}', { headers: { 'content-type': 'application/json' } });
+    return env.ASSETS.fetch(request);
+  }
+};

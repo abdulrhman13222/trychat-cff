@@ -1,0 +1,6 @@
+worker.js
+hub.js
+package.json
+wrangler.toml
+README.md
+.assetsignore

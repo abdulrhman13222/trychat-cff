@@ -1,6 +1,13 @@
 worker.js
 hub.js
 package.json
+package-lock.json
+bun.lock
+bun.lockb
 wrangler.toml
 README.md
+test-hub.mjs
+.gitignore
 .assetsignore
+node_modules
+.wrangler

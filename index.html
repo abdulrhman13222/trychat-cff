@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#6d3df2" id="metaTheme">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>TryChat – دردشة مع مجهول</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -26,9 +26,9 @@
   --font:'Cairo','Segoe UI',Tahoma,system-ui,-apple-system,'Noto Sans Arabic','Noto Sans',Arial,sans-serif;
 }
 :root,[data-theme=light]{
-  --bg:#f4f1ff;--card:rgba(255,255,255,.82);--card-s:#ffffff;--text:#1b1546;--muted:#6d678f;
-  --border:rgba(109,61,242,.15);--input:#efebff;--shadow:0 12px 32px rgba(88,52,210,.14);
-  --orb1:rgba(124,77,255,.28);--orb2:rgba(34,211,238,.22);--bub-them:#ffffff;
+  --bg:#ffffff;--card:#ffffff;--card-s:#ffffff;--text:#1d1450;--muted:#6b6590;
+  --border:rgba(109,61,242,.16);--input:#f5f1ff;--shadow:0 8px 26px rgba(88,52,210,.10);
+  --orb1:rgba(124,77,255,.10);--orb2:rgba(168,85,247,.07);--bub-them:#f3eeff;
 }
 [data-theme=dark],.force-dark{
   --bg:#0a0725;--card:rgba(255,255,255,.07);--card-s:#171048;--text:#f3f1ff;--muted:#a7a2d4;
@@ -393,7 +393,7 @@ const CONFIG = {
   links: { telegram: '', youtube: '', website: '' },       // put real URLs here (https://...)
   supportEmail: 'support@trychat.example',
   serverUrl: '',   // '' = auto (same host as the page, path /ws). Or force one: 'wss://chat.example.com/ws'. Also: index.html?server=ws://localhost:3000/ws
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]   // add a TURN server here for production (coturn / Twilio / Metered)
+  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }]   // add a TURN server here for production (coturn / Twilio / Metered)
 };
 
 /* =====================================================================
@@ -994,6 +994,8 @@ function updateChrome() {
 /* =====================================================================
    K) CHAT ENGINE
    ===================================================================== */
+Object.assign(I18N.en, { callFailed:'Could not connect the call. Check the network and try again.', callWait:'Connecting… allow camera/microphone if asked', myId:'My ID (for support / Premium)', idCopied:'ID copied' });
+Object.assign(I18N.ar, { callFailed:'تعذّر ربط المكالمة. تأكد من الشبكة وحاول مرة ثانية.', callWait:'جارٍ الاتصال… اسمح بالكاميرا/المايك إذا طُلب منك', myId:'رقم هويتي (للدعم / البريميوم)', idCopied:'تم نسخ الرقم' });
 Object.assign(I18N.en, { nt_subdone:'Premium activated', nb_subdone:'Enjoy ad-free chatting and match filters.' });
 Object.assign(I18N.ar, { nt_subdone:'تم تفعيل بريميوم', nb_subdone:'استمتع بدردشة بلا إعلانات وفلاتر المطابقة.' });
 Object.assign(I18N.en, { connLost:'Connection to the server was lost', partnerLeft:'The other person left the chat', imgBlocked:'A photo was blocked by your privacy settings',
@@ -1094,17 +1096,31 @@ function showTyping(on) {
 const RTC = {
   pc: null, local: null, remote: null, ready: false, pending: [],
   reset() { this.close(); this.pending = []; },
-  close() { if (this.pc) { try { this.pc.close(); } catch (e) {} this.pc = null; } if (this.local) { this.local.getTracks().forEach(x => x.stop()); this.local = null; } this.remote = null; this.ready = false; },
+  close() { clearTimeout(this.failT); if (this.pc) { try { this.pc.close(); } catch (e) {} this.pc = null; } if (this.local) { this.local.getTracks().forEach(x => x.stop()); this.local = null; } this.remote = null; this.ready = false; },
   attachRemote() { const el = $('#rv') || $('#ra'); if (el && this.remote) { el.srcObject = this.remote; el.volume = S.audio.volume / 100; const p = el.play && el.play(); if (p && p.catch) p.catch(() => {}); } },
+  _ice: null, _iceAt: 0,
+  async iceServers() {                                                  // STUN + (if configured on the server) TURN with short-lived credentials
+    if (this._ice && Date.now() - this._iceAt < 20 * 60e3) return this._ice;
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 3500);
+      const r = await fetch('/turn', { signal: ctl.signal, cache: 'no-store' }); clearTimeout(tm);
+      const j = await r.json(); const l = Array.isArray(j.iceServers) ? j.iceServers : (j.iceServers ? [j.iceServers] : []);
+      if (l.length) { this._ice = l.concat(CONFIG.iceServers); this._iceAt = Date.now(); return this._ice; }
+    } catch (e) {}
+    return CONFIG.iceServers;
+  },
   async begin(initiator) {
     this.close(); const c = Chat.cur, video = c.type === 'video';
-    const pc = this.pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers });
+    const ice = await this.iceServers(); if (Chat.cur !== c || c.ended) return;
+    const pc = this.pc = new RTCPeerConnection({ iceServers: ice });
+    clearTimeout(this.failT); this.failT = setTimeout(() => { if (this.pc === pc && pc.connectionState !== 'connected') { const el = $('#cstat2'); if (el) el.textContent = t('callFailed'); } }, 25000);
     pc.onicecandidate = e => { if (e.candidate) API.signal({ c: e.candidate }); };
     pc.ontrack = e => { this.remote = e.streams[0]; this.attachRemote(); };
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState, el = $('#cstat2');
-      if (s === 'connected') { if (!Chat.callOn) { Chat.callOn = true; Chat.callStart = Date.now(); } if (el) el.textContent = t('inCall'); }
-      else if ((s === 'failed' || s === 'disconnected') && el) el.textContent = t('connecting');
+      if (s === 'connected') { clearTimeout(this.failT); if (!Chat.callOn) { Chat.callOn = true; Chat.callStart = Date.now(); } if (el) el.textContent = t('inCall'); }
+      else if (s === 'failed') { if (el) el.textContent = t('callFailed'); try { pc.restartIce(); } catch (e) {} if (initiator) pc.createOffer({ iceRestart: true }).then(o => pc.setLocalDescription(o)).then(() => API.signal({ sdp: pc.localDescription })).catch(() => {}); }
+      else if (s === 'disconnected' && el) el.textContent = t('connecting');
     };
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: S.audio.mic ? { echoCancellation: true, noiseSuppression: S.audio.noise } : false, video: video && S.video.camera ? { facingMode: 'user', width: { ideal: S.video.quality === 'hd' ? 1280 : 640 } } : false });
@@ -1208,7 +1224,7 @@ PAGES.language = { chrome: 'full',
   },
   mount(v, p, r) { if (!r) UI.q.lang = ''; const sel = $('.li.sel', v); if (sel) sel.scrollIntoView({ block: 'center' }); } };
 ACT.pickLang = d => setLang(d.v);
-ACT.langNext = d => d.onboard ? go('country', { onboard: 1 }) : back();
+ACT.langNext = d => d.onboard ? go('country', { onboard: 1, mode: 'mine' }) : back();
 
 /* --- Country (filter = partner's country | mine = my own country) --- */
 function countryListHTML(mode) {
@@ -1273,16 +1289,21 @@ ACT.setGender = d => {
 /* --- Matching --- */
 const Match = {
   h: null,
-  begin() {
-    const h = this.h = API.findMatch({ country: S.country, gender: S.gender, lang: S.lang, type: S.chatType });
+  begin(anyCountry) {
+    const country = anyCountry ? 'ALL' : S.country;
+    const h = this.h = API.findMatch({ country, gender: S.gender, lang: S.lang, type: S.chatType });
+    clearTimeout(this.fb);
+    if (country !== 'ALL') this.fb = setTimeout(() => {                 // nobody from that country yet → widen the search to everyone
+      if (this.h !== h) return; h.cancel(); this.h = null; this.begin(true);
+    }, 20000);
     h.promise.then(p => {
-      if (this.h !== h) return; this.h = null; const pg = $('.matching'); if (pg) { pg.classList.add('found'); $('#mtxt').textContent = t('found'); $('#msub').textContent = ''; }
+      if (this.h !== h) return; clearTimeout(this.fb); this.h = null; const pg = $('.matching'); if (pg) { pg.classList.add('found'); $('#mtxt').textContent = t('found'); $('#msub').textContent = ''; }
       sysNotify(t('nt_match'), t('nb_match', { c: p.partner.cc ? countryName(p.partner.cc) : '🌍' }));
       Chat.start(p);                                                    // create the room now so early WebRTC signals are queued
       addTimer(() => { pushNotif('match', 'match', 'match', { c: p.partner.cc ? countryName(p.partner.cc) : '🌍' }, true); go('chat', {}, { replace: true }); }, 1000);
     }).catch(r => { if (r === 'lost') { this.h = null; toast(t('connLost'), 'alert'); back(); } });
   },
-  cancel() { if (this.h) { this.h.cancel(); this.h = null; } }
+  cancel() { clearTimeout(this.fb); if (this.h) { this.h.cancel(); this.h = null; } }
 };
 PAGES.matching = { chrome: 'full',
   render: () => `<section class="page force-dark center matching"><div class="world"></div>
@@ -1400,9 +1421,11 @@ PAGES.profile = { chrome: 'tabs', nav: 'profile',
       ${rowGo('pin', t('myCountry'), 'country', `${flag(S.myCountry)} ${esc(countryName(S.myCountry))}`, 'data-mode="mine"')}
       ${rowGo('globe', t('language'), 'language', esc(nativeName(S.lang)))}
       <button class="li" data-act="myGender"><span class="ri">${ic('users')}</span><span class="rl">${t('myGender')}</span><span class="rv">${{ none: t('genderNone'), male: t('male'), female: t('female') }[S.myGender]}</span>${ic('chevR', 'flip')}</button>
+      ${API.live && API.pid ? `<button class="li" data-act="copyId"><span class="ri">${ic('shield')}</span><span class="rl">${t('myId')}</span><span class="rv" dir="ltr">${esc(API.pid.slice(0, 6))}…</span></button>` : ''}
       <div class="li"><span class="ri">${ic('star')}</span><span class="rl">${t('joined')}</span><span class="rv">${fmtDate(S.joined)}</span></div></div>
     <div class="card list set-group">${rowGo('shield', t('privacySettings'), 'privacy')}${rowGo('crown', t('premTitle'), 'premium')}</div></section>`;
   } };
+ACT.copyId = () => { const v = API.pid; try { navigator.clipboard.writeText(v).then(() => toast(t('idCopied'), 'check')).catch(() => toast(v, 'check')); } catch (e) { toast(v, 'check'); } };
 ACT.myGender = () => modal({ title: t('myGender'), body: `<div class="opts">${[['none', 'genderNone'], ['male', 'male'], ['female', 'female']].map(([k, l]) => `<button class="opt ${S.myGender === k ? 'sel' : ''}" data-act="setMyGender" data-v="${k}"><span class="radio"></span>${t(l)}</button>`).join('')}</div><p class="note">${t('myGenderNote')}</p>` });
 ACT.setMyGender = d => { S.myGender = d.v; save(); closeModals(); refresh(); };
 ACT.avatarPick = () => modal({ title: t('changeAvatar'), body: `<div class="avgrid">${AVATARS.map((a, i) => `<button class="${i === S.avatar ? 'sel' : ''}" data-act="setAvatar" data-v="${i}">${avatar(i, 58)}</button>`).join('')}</div>` });

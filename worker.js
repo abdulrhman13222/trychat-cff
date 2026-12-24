@@ -33,6 +33,17 @@ export default {
       if (url.pathname === '/ws' && env.ALLOWED_ORIGINS && o && !env.ALLOWED_ORIGINS.split(',').map(s => s.trim()).includes(o)) return new Response('forbidden', { status: 403 });
       return env.HUB.get(env.HUB.idFromName('main')).fetch(request);
     }
+    if (url.pathname === '/turn') {                                  // short-lived TURN credentials (Cloudflare Realtime TURN) so calls work across different networks
+      const base = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+      const o = request.headers.get('Origin'); if (o && new URL(o).host !== url.host) return new Response('forbidden', { status: 403 });
+      if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return Response.json({ iceServers: base }, { headers: { 'cache-control': 'no-store' } });
+      try {
+        const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + env.TURN_KEY_ID + '/credentials/generate-ice-servers', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 7200 }) });
+        const j = await r.json(); const l = Array.isArray(j.iceServers) ? j.iceServers : (j.iceServers ? [j.iceServers] : []);
+        return Response.json({ iceServers: l.length ? l : base }, { headers: { 'cache-control': 'no-store' } });
+      } catch (e) { return Response.json({ iceServers: base }); }
+    }
     if (url.pathname === '/api/log') return new Response('{"ok":1}', { headers: { 'content-type': 'application/json' } });
     return env.ASSETS.fetch(request);
   }

@@ -36,6 +36,11 @@ export default {
     if (url.pathname === '/turn') {                                  // short-lived TURN credentials (Cloudflare Realtime TURN) so calls work across different networks
       const base = [{ urls: 'stun:stun.cloudflare.com:3478' }];
       const o = request.headers.get('Origin'); if (o && new URL(o).host !== url.host) return new Response('forbidden', { status: 403 });
+      if (env.TURN_USER && env.TURN_PASS) {                           // static TURN credentials (e.g. Metered Open Relay)
+        const h = env.TURN_HOST || 'global.relay.metered.ca';
+        const ice = [{ urls: 'stun:stun.relay.metered.ca:80' }, { urls: ['turn:' + h + ':80', 'turn:' + h + ':80?transport=tcp', 'turn:' + h + ':443', 'turns:' + h + ':443?transport=tcp'], username: env.TURN_USER, credential: env.TURN_PASS }];
+        return Response.json({ iceServers: ice }, { headers: { 'cache-control': 'no-store' } });
+      }
       if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return Response.json({ iceServers: base }, { headers: { 'cache-control': 'no-store' } });
       try {
         const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + env.TURN_KEY_ID + '/credentials/generate-ice-servers', {
